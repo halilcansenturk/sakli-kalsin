@@ -5,6 +5,9 @@ import { accepting, campaignId, unlocked, type Ctx } from "./context";
 import type { Queryable } from "./db";
 import { hmac, looksLikeToken, newPublicSlug, randomToken } from "./crypto";
 import { AppError } from "./errors";
+import { isValidSlug } from "./slug";
+import { enqueueDeletion, flushDeletions } from "./uploads";
+import { tombstoneMemory } from "./memories";
 import { idemLookup, idemStore, isUniqueViolation, type IdemKey } from "./idempotency";
 
 export const OWNER_SESSION_DAYS = 180;
@@ -18,9 +21,7 @@ type BoxRow = {
   locale: Locale;
 };
 
-export function isValidSlug(slug: unknown): slug is string {
-  return typeof slug === "string" && /^[A-Za-z0-9_-]{22,64}$/.test(slug);
-}
+export { isValidSlug };
 
 async function findBox(ctx: Ctx, slug: string, q: Queryable = ctx.db): Promise<BoxRow | null> {
   if (!isValidSlug(slug)) return null;
@@ -152,7 +153,7 @@ export async function ownerBox(
   return s ? box : null;
 }
 
-async function requireOwner(ctx: Ctx, slug: string, sessionToken: string | undefined, q: Queryable = ctx.db) {
+export async function requireOwner(ctx: Ctx, slug: string, sessionToken: string | undefined, q: Queryable = ctx.db) {
   const box = await ownerBox(ctx, slug, sessionToken, q);
   if (!box) throw new AppError("unauthorized");
   return box;
@@ -199,6 +200,8 @@ export type OwnerMemory = {
   songTitle: string | null;
   artistName: string | null;
   songNote: string | null;
+  audio: { id: string; durationMs: number } | null;
+  photo: { id: string; width: number; height: number } | null;
   publicConsent: boolean;
   createdAt: string;
 };
@@ -221,14 +224,16 @@ export type OwnerView =
     };
 
 export async function countMemories(ctx: Ctx, boxId: string, q: Queryable = ctx.db): Promise<TypeCounts> {
-  const [c] = await q.query<{ total: number; message: number; song: number }>(
+  const [c] = await q.query<TypeCounts>(
     `select count(*)::int as total,
             count(message)::int as message,
-            count(song_url)::int as song
+            count(song_url)::int as song,
+            count(audio_asset_id)::int as audio,
+            count(photo_asset_id)::int as photo
        from memories where box_id = $1 and status = 'active'`,
     [boxId],
   );
-  return { total: c.total, message: c.message, song: c.song, audio: 0, photo: 0 };
+  return { total: c.total, message: c.message, song: c.song, audio: c.audio, photo: c.photo };
 }
 
 const PAGE = 50;
@@ -262,14 +267,24 @@ export async function getOwnerView(
     song_title: string | null;
     artist_name: string | null;
     song_note: string | null;
+    audio_asset_id: string | null;
+    audio_duration_ms: number | null;
+    photo_asset_id: string | null;
+    photo_width: number | null;
+    photo_height: number | null;
     public_consent: boolean;
     created_at: Date;
   }>(
-    `select id, sender_name, message, song_url, song_title, artist_name, song_note, public_consent, created_at
-       from memories
-      where box_id = $1 and status = 'active'
-        and ($2::timestamptz is null or (created_at, id) > ($2::timestamptz, $3::uuid))
-      order by created_at, id
+    `select m.id, m.sender_name, m.message, m.song_url, m.song_title, m.artist_name, m.song_note,
+            m.audio_asset_id, a.duration_ms as audio_duration_ms,
+            m.photo_asset_id, p.width as photo_width, p.height as photo_height,
+            m.public_consent, m.created_at
+       from memories m
+       left join media_assets a on a.id = m.audio_asset_id
+       left join media_assets p on p.id = m.photo_asset_id
+      where m.box_id = $1 and m.status = 'active'
+        and ($2::timestamptz is null or (m.created_at, m.id) > ($2::timestamptz, $3::uuid))
+      order by m.created_at, m.id
       limit ${PAGE + 1}`,
     [box.id, after?.t ?? null, after?.id ?? null],
   );
@@ -286,6 +301,8 @@ export async function getOwnerView(
       songTitle: r.song_title,
       artistName: r.artist_name,
       songNote: r.song_note,
+      audio: r.audio_asset_id ? { id: r.audio_asset_id, durationMs: r.audio_duration_ms ?? 0 } : null,
+      photo: r.photo_asset_id ? { id: r.photo_asset_id, width: r.photo_width ?? 0, height: r.photo_height ?? 0 } : null,
       publicConsent: r.public_consent,
       createdAt: new Date(r.created_at).toISOString(),
     })),
@@ -306,15 +323,24 @@ export async function setAcceptingMemories(ctx: Ctx, slug: string, sessionToken:
 }
 
 /**
- * Kutuyu kalıcı olarak siler: hatıralar, oturumlar, kimlik bilgileri ve e-posta
- * (cascade). Bağlantılar anında geçersiz olur. Faz 3'te medya nesneleri de cleanup kuyruğuna girecek.
+ * Kutuyu kalıcı olarak siler: hatıralar, oturumlar, kimlik bilgileri, e-posta ve medya
+ * kayıtları (cascade). Dosya yolları AYNI transaction'da silme kuyruğuna girer, sonra silinir.
  */
 export async function deleteBox(ctx: Ctx, slug: string, sessionToken: string | undefined, confirmSlug: unknown) {
   if (confirmSlug !== slug) throw new AppError("invalid_input", { confirm: "mismatch" });
-  await ctx.db.tx(async (q) => {
+  const paths = await ctx.db.tx(async (q) => {
     const box = await requireOwner(ctx, slug, sessionToken, q);
+    const files = await q.query<{ p: string }>(
+      `select storage_path as p from media_assets where box_id = $1
+       union all select object_path as p from upload_intents where box_id = $1`,
+      [box.id],
+    );
+    const list = files.map((r) => r.p);
+    await enqueueDeletion(q, list);
     await q.query("delete from boxes where id = $1", [box.id]);
+    return list;
   });
+  await flushDeletions(ctx, paths);
 }
 
 /** Açılıştan sonra sahibin tek hatırayı silmesi. İçerik silinir, tombstone kalır. */
@@ -322,11 +348,7 @@ export async function deleteMemoryAsOwner(ctx: Ctx, slug: string, sessionToken: 
   if (typeof memoryId !== "string" || !/^[0-9a-f-]{36}$/i.test(memoryId)) throw new AppError("not_found");
   const box = await requireOwner(ctx, slug, sessionToken);
   if (!unlocked(ctx)) throw new AppError("locked");
-  const rows = await ctx.db.query(
-    `update memories set status = 'deleted', deleted_at = $3, updated_at = $3,
-            sender_name = null, message = null, song_url = null, song_title = null, artist_name = null, song_note = null
-      where id = $1 and box_id = $2 and status <> 'deleted' returning id`,
-    [memoryId, box.id, ctx.now],
-  );
-  if (!rows.length) throw new AppError("not_found");
+  const removed = await ctx.db.tx((q) => tombstoneMemory(ctx, q, memoryId, box.id));
+  if (!removed) throw new AppError("not_found");
+  await flushDeletions(ctx, removed);
 }

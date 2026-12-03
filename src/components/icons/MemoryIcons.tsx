@@ -1,11 +1,12 @@
 /** Özgün SVG ikonlar: zarf (yazı), plak (şarkı), kaset (ses), polaroid (fotoğraf). */
-type IconProps = { className?: string; title?: string };
+type IconProps = { className?: string; title?: string; style?: React.CSSProperties };
 
-function Svg({ className, title, children, viewBox = "0 0 64 64" }: IconProps & { children: React.ReactNode; viewBox?: string }) {
+function Svg({ className, title, style, children, viewBox = "0 0 64 64" }: IconProps & { children: React.ReactNode; viewBox?: string }) {
   return (
     <svg
       viewBox={viewBox}
       className={className}
+      style={style}
       role={title ? "img" : undefined}
       aria-hidden={title ? undefined : true}
       fill="none"

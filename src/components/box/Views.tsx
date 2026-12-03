@@ -1,22 +1,36 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { KeyRound, ShieldAlert, Lock, ExternalLink, Trash2 } from "lucide-react";
+import { KeyRound, ShieldAlert, Lock, ExternalLink, Trash2, Flag } from "lucide-react";
 import { useI18n } from "@/lib/i18n/client";
 import { format } from "@/lib/i18n";
 import { possessive } from "@/lib/i18n/possessive";
 import { intlLocale } from "@/lib/i18n/config";
 import { useDraft } from "@/lib/use-draft";
 import { api, apiMessage, newIdemKey } from "@/lib/api-client";
-import { validateMemory, type MemoryErrorCode } from "@/lib/validation/memory";
+import { validateMemory, type MemoryField } from "@/lib/validation/memory";
+import {
+  AudioField,
+  AudioPlayer,
+  NO_MEDIA,
+  PhotoField,
+  PolaroidPhoto,
+  SongSearch,
+  mediaPayload,
+  mediaUrl,
+  uploadMedia,
+  type MediaDraft,
+} from "./MediaFields";
 import { Card } from "@/components/ui/PageShell";
 import { TextAreaField, TextField } from "@/components/ui/Field";
 import { CopyField } from "@/components/share/CopyField";
 import { ShareButtons } from "@/components/share/ShareButtons";
 import { Countdown } from "@/components/landing/Countdown";
 import { CassetteIcon, EnvelopeIcon, PolaroidIcon, VinylIcon } from "@/components/icons/MemoryIcons";
+import { EnvelopeOpening, VinylOpening, useReveal } from "./Reveal";
+import { REPORT_DETAILS_MAX, REPORT_REASONS, type ReportReason } from "@/lib/validation/report";
 
 export const btnPrimary =
   "inline-flex min-h-14 items-center justify-center rounded-2xl bg-accent px-6 text-lg font-semibold text-night transition-transform enabled:hover:-translate-y-0.5 disabled:opacity-70";
@@ -61,22 +75,49 @@ export function CreatedView({ slug, publicUrl, secretUrl }: { slug: string; publ
 /* ------------------------------------------------------------------ */
 /* Hatıra alanları (gönderim ve düzenleme ortak)                       */
 /* ------------------------------------------------------------------ */
-export type MemoryForm = { senderName: string; message: string; songUrl: string; publicConsent: boolean };
-export type FieldErrors = Partial<Record<"senderName" | "message" | "songUrl", MemoryErrorCode>>;
+export type MemoryForm = {
+  senderName: string;
+  message: string;
+  songUrl: string;
+  songTitle: string;
+  artistName: string;
+  songNote: string;
+  publicConsent: boolean;
+};
+export const EMPTY_FORM: MemoryForm = {
+  senderName: "",
+  message: "",
+  songUrl: "",
+  songTitle: "",
+  artistName: "",
+  songNote: "",
+  publicConsent: false as boolean,
+};
+export type FieldErrors = Partial<Record<MemoryField, string>>;
+export type MediaState = { audio: MediaDraft; photo: MediaDraft };
 
 export function MemoryFields({
+  slug,
   form,
   setForm,
+  media,
+  setMedia,
   errors,
   clearError,
 }: {
+  slug: string;
   form: MemoryForm;
   setForm: (fn: (f: MemoryForm) => MemoryForm) => void;
+  media: MediaState;
+  setMedia: (fn: (m: MediaState) => MediaState) => void;
   errors: FieldErrors;
   clearError: (k: keyof FieldErrors) => void;
 }) {
   const { dict } = useI18n();
-  const fe = dict.publicBox.fieldErrors;
+  const fe = dict.publicBox.fieldErrors as Record<string, string>;
+  const err = (k: keyof FieldErrors) => (errors[k] ? (fe[errors[k]!] ?? dict.api.invalid_input) : null);
+  const [picked, setPicked] = useState<{ title: string; artist: string; url: string } | null>(null);
+  const hasDetails = !!(form.songTitle || form.artistName || form.songNote);
   return (
     <>
       <TextAreaField
@@ -89,43 +130,127 @@ export function MemoryFields({
         maxLength={1600}
         counter={{ current: [...form.message].length, max: 1500 }}
         value={form.message}
-        error={errors.message ? fe[errors.message] : null}
+        error={err("message")}
         onChange={(e) => {
           setForm((f) => ({ ...f, message: e.target.value }));
           clearError("message");
         }}
       />
-      <TextField
-        id="songUrl"
-        type="url"
-        inputMode="url"
-        label={
-          <span className="flex items-center gap-2">
-            <VinylIcon className="h-6 w-6" /> {dict.publicBox.songLabel}
-          </span>
-        }
-        hint={dict.publicBox.songHint}
-        placeholder="https://open.spotify.com/track/…"
-        value={form.songUrl}
-        error={errors.songUrl ? fe[errors.songUrl] : null}
-        onChange={(e) => {
-          setForm((f) => ({ ...f, songUrl: e.target.value }));
-          clearError("songUrl");
+
+      <fieldset className="flex flex-col gap-4 rounded-2xl border border-line p-4">
+        <legend className="flex items-center gap-2 px-1 text-sm font-semibold text-cream">
+          <VinylIcon className="h-6 w-6" /> {dict.types.song.title}
+        </legend>
+        {picked && picked.url === form.songUrl ? (
+          <div className="flex items-center gap-3 rounded-xl bg-night/60 p-3" aria-live="polite">
+            <VinylIcon className="h-10 w-10 shrink-0 motion-safe:animate-[spin_6s_linear_infinite]" />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-muted">{dict.song.chosen}</p>
+              <p className="truncate text-sm font-semibold text-cream">{picked.title}</p>
+              <p className="truncate text-xs text-muted">{picked.artist}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setPicked(null);
+                setForm((f) => ({ ...f, songUrl: "" }));
+              }}
+              className="min-h-11 rounded-full px-3 text-sm text-accent underline underline-offset-4"
+            >
+              {dict.song.remove}
+            </button>
+          </div>
+        ) : (
+          <SongSearch
+            onPick={(r) => {
+              setPicked({ title: r.title, artist: r.artist, url: r.url });
+              setForm((f) => ({ ...f, songUrl: r.url }));
+              clearError("songUrl");
+              clearError("message");
+            }}
+          />
+        )}
+        <TextField
+          id="songUrl"
+          type="url"
+          inputMode="url"
+          label={dict.song.orPaste}
+          hint={dict.publicBox.songHint}
+          placeholder="https://open.spotify.com/track/…"
+          value={form.songUrl}
+          error={err("songUrl")}
+          onChange={(e) => {
+            setForm((f) => ({ ...f, songUrl: e.target.value }));
+            clearError("songUrl");
+            clearError("message");
+          }}
+        />
+        <details open={hasDetails || !!(errors.songTitle || errors.artistName || errors.songNote)} className="group">
+          <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-accent">{dict.song.detailsToggle}</summary>
+          <div className="mt-2 flex flex-col gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <TextField
+                id="songTitle"
+                label={dict.song.titleLabel}
+                maxLength={140}
+                value={form.songTitle}
+                error={err("songTitle")}
+                onChange={(e) => {
+                  setForm((f) => ({ ...f, songTitle: e.target.value }));
+                  clearError("songTitle");
+                }}
+              />
+              <TextField
+                id="artistName"
+                label={dict.song.artistLabel}
+                maxLength={140}
+                value={form.artistName}
+                error={err("artistName")}
+                onChange={(e) => {
+                  setForm((f) => ({ ...f, artistName: e.target.value }));
+                  clearError("artistName");
+                }}
+              />
+            </div>
+            <TextAreaField
+              id="songNote"
+              label={dict.song.noteLabel}
+              maxLength={560}
+              rows={3}
+              counter={{ current: [...form.songNote].length, max: 500 }}
+              value={form.songNote}
+              error={err("songNote")}
+              onChange={(e) => {
+                setForm((f) => ({ ...f, songNote: e.target.value }));
+                clearError("songNote");
+              }}
+            />
+          </div>
+        </details>
+        <p className="text-xs text-muted">{dict.song.linkOnly}</p>
+      </fieldset>
+
+      <AudioField
+        slug={slug}
+        value={media.audio}
+        error={err("audio")}
+        onChange={(d) => {
+          setMedia((m) => ({ ...m, audio: d }));
+          clearError("audio");
           clearError("message");
         }}
       />
-      <div className="grid grid-cols-2 gap-3" aria-hidden="true">
-        {[
-          { Icon: CassetteIcon, label: dict.publicBox.audioLabel },
-          { Icon: PolaroidIcon, label: dict.publicBox.photoLabel },
-        ].map(({ Icon, label }) => (
-          <div key={label} className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-line p-3 text-center opacity-60">
-            <Icon className="h-10 w-10" />
-            <span className="text-sm font-semibold text-cream">{label}</span>
-          </div>
-        ))}
-      </div>
-      <p className="-mt-3 text-xs text-muted">{dict.publicBox.phase3}</p>
+      <PhotoField
+        slug={slug}
+        value={media.photo}
+        error={err("photo")}
+        onChange={(d) => {
+          setMedia((m) => ({ ...m, photo: d }));
+          clearError("photo");
+          clearError("message");
+        }}
+      />
+
       <TextField
         id="senderName"
         autoComplete="nickname"
@@ -133,7 +258,7 @@ export function MemoryFields({
         hint={dict.publicBox.senderHint}
         maxLength={60}
         value={form.senderName}
-        error={errors.senderName ? fe[errors.senderName] : null}
+        error={err("senderName")}
         onChange={(e) => {
           setForm((f) => ({ ...f, senderName: e.target.value }));
           clearError("senderName");
@@ -161,10 +286,59 @@ export function MemoryFields({
   );
 }
 
+const FOCUS_ORDER: (keyof FieldErrors)[] = ["message", "songUrl", "songTitle", "artistName", "songNote", "audio", "photo", "senderName"];
+
 export function focusFirstError(errors: FieldErrors) {
-  const order: (keyof FieldErrors)[] = ["message", "songUrl", "senderName"];
-  const first = order.find((k) => errors[k]);
-  if (first) document.getElementById(first)?.focus();
+  const first = FOCUS_ORDER.find((k) => errors[k]);
+  if (!first) return;
+  const el = document.getElementById(first) ?? document.querySelector<HTMLElement>(`[data-field="${first}"] button, [data-field="${first}"] input`);
+  el?.focus();
+}
+
+/**
+ * Gönderim öncesi istemci kontrolü (sunucu yine son sözü söyler): metin alanları +
+ * dört türden en az biri. Medya mevcut/yeni ise içerik sayılır.
+ */
+export function checkMemory(form: MemoryForm, media: MediaState): FieldErrors | null {
+  const v = validateMemory(form);
+  if (!v.ok) return v.errors;
+  const any = v.data.message || v.data.songUrl || media.audio.state !== "none" || media.photo.state !== "none";
+  return any ? null : { message: "atLeastOne" };
+}
+
+/**
+ * Yeni medyayı yükler (bir kez; ağ tekrarında aynı referans kullanılır) ve gönderim
+ * gövdesine eklenecek medya değerlerini döner.
+ */
+export async function uploadPendingMedia(
+  slug: string,
+  media: MediaState,
+  setMedia: (fn: (m: MediaState) => MediaState) => void,
+): Promise<{ ok: true; audio: ReturnType<typeof mediaPayload>; photo: ReturnType<typeof mediaPayload> } | { ok: false; code: string; fields?: FieldErrors }> {
+  const next = { ...media };
+  for (const kind of ["audio", "photo"] as const) {
+    const d = next[kind];
+    if (d.state === "new" && !d.ref) {
+      const r = await uploadMedia(slug, kind, d.blob);
+      if (!r.ok) return { ok: false, code: r.code, fields: r.fields as FieldErrors | undefined };
+      next[kind] = { ...d, ref: r.data };
+      setMedia((m) => ({ ...m, [kind]: next[kind] }));
+    }
+  }
+  return { ok: true, audio: mediaPayload(next.audio), photo: mediaPayload(next.photo) };
+}
+
+/** Sunucu bir medyayı reddederse o dosyanın yükleme referansını unut (yeniden yüklenmeli). */
+export function dropRejectedRefs(fields: FieldErrors | undefined, setMedia: (fn: (m: MediaState) => MediaState) => void) {
+  if (!fields) return;
+  setMedia((m) => {
+    const out = { ...m };
+    for (const kind of ["audio", "photo"] as const) {
+      const d = out[kind];
+      if (fields[kind] && d.state === "new") out[kind] = { state: "new", blob: d.blob, url: d.url };
+    }
+    return out;
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -189,12 +363,9 @@ export function PublicBoxView({
   status: PublicBoxStatus;
 }) {
   const { dict, locale } = useI18n();
-  const [form, setForm, clearDraft] = useDraft<MemoryForm>(`sk:memory:${slug}`, {
-    senderName: "",
-    message: "",
-    songUrl: "",
-    publicConsent: false,
-  });
+  const [form, setForm, clearDraft] = useDraft<MemoryForm>(`sk:memory:${slug}`, EMPTY_FORM);
+  const [media, setMedia] = useState<MediaState>({ audio: NO_MEDIA, photo: NO_MEDIA });
+  const [phase, setPhase] = useState<"idle" | "uploading" | "sending">("idle");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -206,21 +377,34 @@ export function PublicBoxView({
     e.preventDefault();
     if (busy) return;
     setFailure(null);
-    const v = validateMemory(form);
-    if (!v.ok) {
-      setErrors(v.errors);
-      focusFirstError(v.errors);
+    const invalid = checkMemory(form, media);
+    if (invalid) {
+      setErrors(invalid);
+      focusFirstError(invalid);
       return;
     }
     setBusy(true);
+    setPhase("uploading");
+    const up = await uploadPendingMedia(slug, media, setMedia);
+    if (!up.ok) {
+      setBusy(false);
+      setPhase("idle");
+      if (up.fields) {
+        setErrors(up.fields);
+        focusFirstError(up.fields);
+      } else setFailure(apiMessage(dict.api, up.code));
+      return;
+    }
+    setPhase("sending");
     idemKey.current ??= newIdemKey();
     const r = await api<{ editToken: string; editsRemaining: number }>(
       "POST",
       `/api/boxes/${slug}/memories`,
-      form,
+      { ...form, audio: up.audio, photo: up.photo },
       idemKey.current,
     );
     setBusy(false);
+    setPhase("idle");
     if (r.ok) {
       clearDraft();
       idemKey.current = null;
@@ -229,6 +413,9 @@ export function PublicBoxView({
       return;
     }
     if (r.code === "invalid_input" && r.fields) {
+      // İçerik değişecek; aynı idempotency anahtarı yeniden kullanılamaz.
+      idemKey.current = null;
+      dropRejectedRefs(r.fields as FieldErrors, setMedia);
       setErrors(r.fields as FieldErrors);
       focusFirstError(r.fields as FieldErrors);
     } else if (r.code === "already_submitted") {
@@ -286,8 +473,11 @@ export function PublicBoxView({
         <form noValidate onSubmit={onSubmit} aria-busy={busy}>
           <Card className="flex flex-col gap-5">
             <MemoryFields
+              slug={slug}
               form={form}
               setForm={setForm}
+              media={media}
+              setMedia={setMedia}
               errors={errors}
               clearError={(k) => errors[k] && setErrors((er) => ({ ...er, [k]: undefined }))}
             />
@@ -296,7 +486,7 @@ export function PublicBoxView({
               {dict.publicBox.privacyNote}
             </p>
             <button type="submit" disabled={busy} className={btnPrimary}>
-              {busy ? dict.publicBox.submitting : dict.publicBox.submit}
+              {phase === "uploading" ? dict.publicBox.uploading : busy ? dict.publicBox.submitting : dict.publicBox.submit}
             </button>
             <p role="alert" className={failure ? "text-sm text-error" : "sr-only"}>
               {failure ?? ""}
@@ -415,9 +605,65 @@ function OwnerControls({ slug, accepting, allowToggle }: { slug: string; accepti
   );
 }
 
+const POLL_MS = 45_000;
+const POLL_MAX_MS = 5 * 60_000;
+
+/**
+ * Bekleme ekranında yalnız sunucunun onayladığı adetleri düşük maliyetle yoklar
+ * (sekme görünürken 45 sn; hata olursa 5 dk'ya kadar geri çekilir). Adet artınca
+ * yeni nesneler kutuya düşer. İçerik veya gönderen bilgisi istenmez.
+ */
+function useLiveCounts(slug: string, initial: TypeCounts, onOpened: () => void) {
+  const [counts, setCounts] = useState(initial);
+  const [fresh, setFresh] = useState({ from: 0, to: 0 });
+  const total = useRef(initial.total);
+  const opened = useRef(onOpened);
+  useEffect(() => {
+    opened.current = onOpened;
+  });
+
+  useEffect(() => {
+    let delay = POLL_MS;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopped = false;
+    const schedule = () => {
+      clearTimeout(timer);
+      if (!stopped && document.visibilityState === "visible") timer = setTimeout(tick, delay);
+    };
+    const tick = async () => {
+      const r = await api<{ state: string; counts: TypeCounts }>("GET", `/api/owner/box?slug=${encodeURIComponent(slug)}`);
+      if (stopped) return;
+      if (!r.ok) {
+        delay = Math.min(delay * 2, POLL_MAX_MS);
+        return schedule();
+      }
+      delay = POLL_MS;
+      if (r.data.state === "open") {
+        stopped = true;
+        return opened.current();
+      }
+      const next = r.data.counts;
+      if (next.total > total.current) setFresh({ from: Math.min(total.current, MAX_VISIBLE_OBJECTS), to: Math.min(next.total, MAX_VISIBLE_OBJECTS) });
+      total.current = next.total;
+      setCounts(next);
+      schedule();
+    };
+    const onVisibility = () => schedule();
+    document.addEventListener("visibilitychange", onVisibility);
+    schedule();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [slug]);
+
+  return { counts, fresh };
+}
+
 export function OwnerPendingView({
   slug,
-  counts,
+  counts: initialCounts,
   publicUrl,
   unlockAt,
   timeZone,
@@ -434,6 +680,7 @@ export function OwnerPendingView({
 }) {
   const { dict } = useI18n();
   const router = useRouter();
+  const { counts, fresh } = useLiveCounts(slug, initialCounts, () => router.refresh());
   const visible = Math.min(counts.total, MAX_VISIBLE_OBJECTS);
   return (
     <div className="flex flex-col gap-5">
@@ -449,7 +696,14 @@ export function OwnerPendingView({
         >
           {Array.from({ length: visible }, (_, i) => {
             const Icon = OBJECT_ICONS[i % OBJECT_ICONS.length];
-            return <Icon key={i} className={`h-10 w-10 ${i % 2 ? "rotate-6" : "-rotate-6"}`} />;
+            const isNew = i >= fresh.from && i < fresh.to;
+            return (
+              <Icon
+                key={i}
+                className={`h-10 w-10 ${i % 2 ? "rotate-6" : "-rotate-6"} ${isNew ? "sk-drop" : ""}`}
+                style={isNew ? { animationDelay: `${(i - fresh.from) * 120}ms` } : undefined}
+              />
+            );
           })}
           {counts.total > MAX_VISIBLE_OBJECTS ? (
             <span className="absolute right-2 bottom-2 rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-night">
@@ -482,6 +736,11 @@ export type OwnerMemory = {
   senderName: string | null;
   message: string | null;
   songUrl: string | null;
+  songTitle: string | null;
+  artistName: string | null;
+  songNote: string | null;
+  audio: { id: string; durationMs: number } | null;
+  photo: { id: string; width: number; height: number } | null;
   publicConsent: boolean;
   createdAt: string;
 };
@@ -533,41 +792,7 @@ export function OwnerOpenedView({
         <ul className="flex flex-col gap-4">
           {memories.map((m) => (
             <li key={m.id}>
-              <article className="rounded-[var(--radius-card)] border border-line bg-cream p-5 text-night shadow-[0_12px_40px_-18px_rgb(0_0_0/0.6)]">
-                <header className="flex items-baseline justify-between gap-3">
-                  <h2 className="font-display text-lg">
-                    {format(dict.owner.from, { name: m.senderName ?? dict.common.anonymous })}
-                  </h2>
-                  <time className="shrink-0 text-xs text-night/60" dateTime={m.createdAt}>
-                    {df.format(new Date(m.createdAt))}
-                  </time>
-                </header>
-                {/* Düz metin: HTML/Markdown çalıştırılmaz */}
-                {m.message ? <p className="mt-3 whitespace-pre-wrap break-words leading-relaxed">{m.message}</p> : null}
-                {m.songUrl ? (
-                  <a
-                    href={m.songUrl}
-                    target="_blank"
-                    rel="noopener noreferrer nofollow"
-                    className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-night px-4 font-semibold text-cream"
-                  >
-                    <VinylIcon className="h-6 w-6" />
-                    {dict.owner.openSong}
-                    <ExternalLink className="h-4 w-4" aria-hidden />
-                  </a>
-                ) : null}
-                <footer className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-night/70">
-                  <span>{m.publicConsent ? dict.owner.consentGiven : ""}</span>
-                  <button
-                    type="button"
-                    onClick={() => remove(m.id)}
-                    className="inline-flex min-h-11 items-center gap-1 rounded-xl px-3 font-semibold text-warm hover:bg-warm/10"
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden />
-                    {dict.owner.deleteMemory}
-                  </button>
-                </footer>
-              </article>
+              <OpenedMemoryCard slug={slug} m={m} when={df.format(new Date(m.createdAt))} onDelete={() => remove(m.id)} />
             </li>
           ))}
         </ul>
@@ -582,5 +807,171 @@ export function OwnerOpenedView({
       </p>
       <OwnerControls slug={slug} accepting={false} allowToggle={false} />
     </div>
+  );
+}
+
+function OpenedMemoryCard({ slug, m, when, onDelete }: { slug: string; m: OwnerMemory; when: string; onDelete: () => void }) {
+  const { dict } = useI18n();
+  const { ref, phase } = useReveal<HTMLElement>();
+  const [reporting, setReporting] = useState(false);
+  return (
+    <article
+      ref={ref}
+      data-reveal={phase}
+      className="sk-card rounded-[var(--radius-card)] border border-line bg-surface p-5 text-cream/90 shadow-[0_12px_40px_-18px_rgb(0_0_0/0.6)]"
+    >
+      <header className="flex items-baseline justify-between gap-3">
+        <h2 className="font-display text-lg text-cream">{format(dict.owner.from, { name: m.senderName ?? dict.common.anonymous })}</h2>
+        <time className="shrink-0 text-xs text-muted" dateTime={m.createdAt}>
+          {when}
+        </time>
+      </header>
+      {/* Düz metin: HTML/Markdown çalıştırılmaz */}
+      {m.message ? (
+        <div className="mt-3 flex flex-col gap-2">
+          <EnvelopeOpening className="h-14 w-14" />
+          <p className="sk-rise whitespace-pre-wrap break-words leading-relaxed">{m.message}</p>
+        </div>
+      ) : null}
+      {m.songUrl ? (
+        <div className="mt-4 flex flex-col gap-2 rounded-xl bg-night/50 p-3">
+          <div className="flex items-center gap-3">
+            <VinylOpening className="h-14 w-16 shrink-0" />
+            {m.songTitle || m.artistName ? (
+              <p className="min-w-0 font-semibold break-words">
+                {m.songTitle}
+                {m.songTitle && m.artistName ? " — " : ""}
+                <span className="font-normal text-muted">{m.artistName}</span>
+              </p>
+            ) : null}
+          </div>
+          <a
+            href={m.songUrl}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            className="inline-flex min-h-11 items-center gap-2 self-start rounded-xl bg-accent px-4 font-semibold text-night"
+          >
+            {dict.owner.openSong}
+            <ExternalLink className="h-4 w-4" aria-hidden />
+          </a>
+          {m.songNote ? (
+            <p className="whitespace-pre-wrap break-words text-sm">
+              <span className="font-semibold">{dict.owner.songNote}: </span>
+              {m.songNote}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {m.audio ? (
+        <div className="mt-4 flex items-center gap-3 rounded-xl bg-night/50 p-3 text-cream">
+          <CassetteIcon className="sk-settle h-10 w-10 shrink-0" />
+          <AudioPlayer src={mediaUrl(slug, m.audio.id)} />
+        </div>
+      ) : null}
+      {m.photo ? (
+        <div className="sk-develop mt-4 flex">
+          <PolaroidPhoto src={mediaUrl(slug, m.photo.id)} width={m.photo.width} height={m.photo.height} />
+        </div>
+      ) : null}
+      <footer className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+        <span>{m.publicConsent ? dict.owner.consentGiven : ""}</span>
+        <div className="flex flex-wrap items-center gap-1">
+          {!reporting ? (
+            <button
+              type="button"
+              onClick={() => setReporting(true)}
+              className="inline-flex min-h-11 items-center gap-1 rounded-xl px-3 font-semibold text-muted hover:bg-night/50 hover:text-cream"
+            >
+              <Flag className="h-4 w-4" aria-hidden />
+              {dict.owner.report.open}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={onDelete}
+            className="inline-flex min-h-11 items-center gap-1 rounded-xl px-3 font-semibold text-error hover:bg-error/10"
+          >
+            <Trash2 className="h-4 w-4" aria-hidden />
+            {dict.owner.deleteMemory}
+          </button>
+        </div>
+      </footer>
+      {reporting ? <ReportForm slug={slug} memoryId={m.id} onClose={() => setReporting(false)} /> : null}
+    </article>
+  );
+}
+
+function ReportForm({ slug, memoryId, onClose }: { slug: string; memoryId: string; onClose: () => void }) {
+  const { dict } = useI18n();
+  const t = dict.owner.report;
+  const [reason, setReason] = useState<ReportReason | "">("");
+  const [details, setDetails] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const id = `report-${memoryId}`;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!reason) return;
+    setBusy(true);
+    const r = await api<{ created: boolean }>("POST", "/api/reports", { slug, memoryId, reason, details: details.trim() || null });
+    setBusy(false);
+    if (r.ok) setResult({ ok: true, text: r.data.created ? t.done : t.already });
+    else setResult({ ok: false, text: apiMessage(dict.api, r.code) });
+  };
+
+  if (result?.ok) {
+    return (
+      <p role="status" className="mt-3 rounded-xl bg-night/50 p-3 text-sm text-cream">
+        {result.text}
+      </p>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} aria-labelledby={`${id}-title`} className="mt-3 flex flex-col gap-3 rounded-xl border border-line bg-night/50 p-4">
+      <h3 id={`${id}-title`} className="font-semibold text-cream">
+        {t.title}
+      </h3>
+      <fieldset className="flex flex-col gap-1">
+        <legend className="mb-1 text-sm font-semibold text-cream">{t.reasonLabel}</legend>
+        {REPORT_REASONS.map((r) => (
+          <label key={r} className="flex min-h-10 items-center gap-3 text-sm text-cream">
+            <input
+              type="radio"
+              name={`${id}-reason`}
+              value={r}
+              checked={reason === r}
+              onChange={() => setReason(r)}
+              className="h-4 w-4 accent-[var(--sk-accent)]"
+            />
+            {t.reasons[r]}
+          </label>
+        ))}
+      </fieldset>
+      <TextAreaField
+        id={`${id}-details`}
+        label={t.detailsLabel}
+        value={details}
+        maxLength={REPORT_DETAILS_MAX}
+        counter={{ current: details.length, max: REPORT_DETAILS_MAX }}
+        onChange={(e) => setDetails(e.target.value)}
+        hint={t.privacy}
+        rows={3}
+      />
+      {result && !result.ok ? (
+        <p role="alert" className="text-sm text-error">
+          {result.text}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={!reason || busy} className={btnDanger}>
+          {busy ? t.sending : t.submit}
+        </button>
+        <button type="button" onClick={onClose} className={btnQuiet}>
+          {t.cancel}
+        </button>
+      </div>
+    </form>
   );
 }

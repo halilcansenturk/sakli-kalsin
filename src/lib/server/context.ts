@@ -6,6 +6,8 @@ import type { Db, Queryable } from "./db";
 import { getDb } from "./db";
 import type { Secrets } from "./secrets";
 import { getSecrets } from "./secrets";
+import type { Storage } from "./storage";
+import { getStorage } from "./storage";
 
 /**
  * Servis bağlamı. Saat (`now`) dışarıdan verilir: production'da sunucu saati,
@@ -16,12 +18,19 @@ export type Ctx = {
   now: Date;
   campaign: Campaign;
   secrets: Secrets;
+  storage: Storage;
 };
 
 export async function requestContext(): Promise<Ctx> {
   // Cache Components: zaman isteğe özgüdür; prerender sırasında askıya alınır (Suspense içinde).
   await io();
-  return { db: await getDb(), now: new Date(), campaign: resolveCampaign(), secrets: getSecrets() };
+  return {
+    db: await getDb(),
+    now: new Date(),
+    campaign: resolveCampaign(),
+    secrets: getSecrets(),
+    storage: await getStorage(),
+  };
 }
 
 export const unlocked = (ctx: Ctx) => isUnlocked(ctx.campaign, ctx.now.getTime());

@@ -4,7 +4,6 @@ import { isLocale, defaultLocale } from "@/lib/i18n/config";
 import { resolveCampaign } from "@/lib/campaign";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
-import { Snow } from "@/components/landing/Snow";
 import { Countdown } from "@/components/landing/Countdown";
 import { CampaignCta } from "@/components/landing/CampaignCta";
 import { MemoryTypeCards } from "@/components/landing/MemoryTypeCards";
@@ -20,7 +19,6 @@ export default async function HomePage() {
   return (
     <>
       <div className="relative">
-        <Snow />
         <SiteHeader homeLabel={dict.common.home} />
         <main id="main" className="relative z-10 mx-auto w-full max-w-5xl px-4 pb-16 sm:px-6">
           {/* Kahraman */}

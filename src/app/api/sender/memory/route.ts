@@ -1,3 +1,4 @@
+import { pickMemoryInput } from "@/lib/validation/memory";
 import type { NextRequest } from "next/server";
 import { requestContext } from "@/lib/server/context";
 import { AppError } from "@/lib/server/errors";
@@ -34,12 +35,7 @@ export async function PATCH(req: NextRequest) {
       token,
       {
         expectedVersion: body.expectedVersion,
-        memory: {
-          senderName: typeof m.senderName === "string" ? m.senderName : undefined,
-          message: typeof m.message === "string" ? m.message : undefined,
-          songUrl: typeof m.songUrl === "string" ? m.songUrl : undefined,
-          publicConsent: m.publicConsent === true,
-        },
+        memory: pickMemoryInput(m),
       },
       parseIdemHeader(req.headers.get("idempotency-key")),
     );

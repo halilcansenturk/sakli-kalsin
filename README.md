@@ -11,12 +11,19 @@
 |---|---|
 | 1 — Proje temeli ve görsel tasarım | ✅ Tamamlandı (Tropic Fresh fontu bekleniyor) |
 | 2 — Kutu oluşturma, veritabanı, sahip erişimi | ✅ Tamamlandı (yerel; Supabase bağlantısı bekleniyor) |
-| 3–7 | Bekliyor |
+| 3 — Şarkı ve özel medya | 🟡 Büyük kısmı tamam — YouTube anahtarı, açılış animasyonları ve şikâyet akışı bekliyor |
+| 4–7 | Bekliyor |
 
 **Çalışanlar:** kutu oluşturma (iki bağlantı), public hatıra sayfası, yazı + şarkı bağlantısı gönderimi,
 gizli düzenleme bağlantısı ve 5 düzenleme hakkı, sahip paneli (açılışa kadar yalnız sayılar), kabulü
 kapatma, kutu/hatıra silme, gerçek istatistikler.
-**Henüz yok (bilerek):** ses/fotoğraf/şarkı arama (Faz 3), e-posta doğrulama ve gönderimi (Faz 4 —
+**Faz 3 ile eklenenler:** ses kaydı (≤ 60 sn, sunucuda gerçek süre ölçümü), fotoğraf (sunucuda yeniden
+encode, EXIF/GPS temizliği, ≤ 1600 px), şarkı adı/sanatçı/not, YouTube ile site içi arama (anahtar gerekir).
+Hatıra kartlarında açılış hareketleri (zarf açılır, plak kılıftan çıkar, kaset oturur, polaroid belirir)
+ve bekleme ekranında yeni kabul edilen hatıranın kutuya düşmesi (45 sn'de bir yalnız adet yoklaması).
+Açılıştan sonra kutu sahibi her hatırayı şikâyet edebilir (`POST /api/reports`; içerik kopyalanmaz).
+**Henüz yok (bilerek):** gece yarısı kutu açılış animasyonu (Faz 5), herkese açık sayfadan şikâyet (Faz 5),
+şikâyetleri inceleyen moderasyon paneli (Faz 6), e-posta doğrulama ve gönderimi (Faz 4 —
 e-posta şimdilik yalnız doğrulanmamış olarak saklanır), rate limit / bot koruması (Faz 6), reklam.
 
 ## Teknoloji
@@ -92,10 +99,57 @@ ayarlayın (`.env.example` içinde de var; `next build` öncesinde kabukta tanı
   **Fraunces (OFL)** yedek olarak kullanılıyor. Dosya gelince `next/font/local` ile `--font-tropic`
   değişkenine bağlanacak (CSS zaten öncelikle onu arar). Gövde: Inter (OFL), `latin-ext` alt kümesi.
 
+## Medya ve şarkı arama (Faz 3)
+
+- **Yükleme akışı:** `POST /api/uploads` → 30 dk geçerli, tek kullanımlık, tek nesneye yetkili hedef →
+  tarayıcı dosyayı doğrudan özel `staging/` alanına yükler (Vercel istek sınırına takılmaz) → hatıra
+  gönderiminde sunucu dosyayı okur, doğrular ve kalıcı `media/` yoluna yazar; staging silinir.
+- **Ses:** webm/ogg (Opus), m4a/mp4 (AAC), mp3. İmza + codec + görüntü izi yokluğu + **gerçek süre**
+  (`music-metadata`, başlıkta süre olmayan tarayıcı kayıtlarında da ölçer) ≤ 60 sn. Saklanır, yeniden encode edilmez.
+- **Fotoğraf:** JPEG/PNG/WebP; HEIC reddedilir (iOS seçimde zaten JPEG'e çevirir; istemci de küçültüp
+  JPEG yapar). Sunucu `sharp` ile ≤ 12 MP girişle çözer, yönü uygular, uzun kenarı 1600 px'e indirir,
+  metadata'sız JPEG yazar. Orijinal saklanmaz.
+- **Okuma:** `GET /api/media/:id?slug=` — sahip yalnız açılıştan sonra, gönderici yalnız kendi dosyasını
+  kapanışa kadar. `no-store`, `nosniff`, `sandbox` CSP, Range (Safari).
+- **Silme:** Dosya yolları DB transaction'ı içinde `storage_deletions` kuyruğuna girer; başarısız silme
+  `sweepStorage()` ile yeniden denenir (Faz 4'te cron'a bağlanacak).
+- **Şarkı arama:** YouTube Data API (`YOUTUBE_API_KEY`). Arama başına 100 kota birimi → günlük ortak sınır
+  (`api_quota`, Pasifik saatiyle gün), 1 saatlik bellek önbelleği, istemci başına 30 arama/10 dk.
+  Kota için arama yazarken değil **Ara/Enter** ile yapılır. Hatırada yalnız normalize video URL'si saklanır;
+  API'den gelen başlık/kanal adı kalıcı yazılmaz (YouTube API politikası: 30 gün kuralı).
+
+## Şikâyet (Faz 3)
+
+- Yalnız kutu sahibi, yalnız açılıştan sonra ve yalnız kendi kutusundaki etkin hatırayı şikâyet eder.
+- Neden listesi sabittir (taciz, tehdit, nefret, cinsel içerik, izinsiz medya, ifşa, spam, telif, diğer);
+  isteğe bağlı açıklama ≤ 500 karakter. Hatıranın içeriği şikâyete kopyalanmaz.
+- Aynı hatıra için tekrar şikâyet yeni kayıt açmaz. Hatıra silinse de şikâyet kaydı kalır; kutu silinince
+  şikâyetler de silinir. Şikâyetleri inceleme süreci (moderasyon paneli) Faz 6'dadır; o zamana kadar
+  kayıtlar yalnız veritabanında `reports` tablosunda durur.
+
+## Arka plan müziği
+
+Varsayılan kapalı; yalnız ♪ düğmesiyle başlar, ses %20 düzeyinde açılır. İki mod (`src/lib/brand.ts` →
+`ambientMusic`):
+
+- **Yerel dosya (`file`)** — telifsiz/lisanslı bir ses dosyası `public/audio/` altına konup yolu yazılırsa
+  müzik görünür oynatıcı olmadan, döngüde çalar. Dosyanın lisansı belgelenmeden kullanılmamalı.
+- **YouTube (varsayılan, `file: null`)** — resmi gömülü oynatıcı küçük bir panelde görünür (YouTube kuralı:
+  oynatıcı gizlenemez, en az 200×200 px).
+
 ## Geliştirme önizlemeleri (yalnız dev)
 
 `/dev/index` — kutu oluşturuldu, hatıra bırakma, gönderildi, sahip paneli, kapalı kutu ekranları.
 Tüm veriler **MOCK** etiketli örnektir; production build'de bu sayfalar 404 döner.
+
+## Test sonuçları (Faz 3, 3 Aralık 2026)
+
+- `lint` ✅ · `typecheck` ✅ · `test` ✅ 75/75 (16 medya + 6 arama + 6 şikâyet testi eklendi) · `build` ✅
+  (animasyon, müzik ve şikâyet değişikliklerinden sonra yeniden çalıştırıldı)
+- Tarayıcı (Chromium, yerel depo): gerçek `MediaRecorder` webm kaydı sunucuda 2999 ms ölçüldü;
+  2400×1600 fotoğraf 1600×1067 JPEG'e çevrildi; Range 206; düzenleme ekranı 375 px'te taşmasız.
+- Henüz yok: gerçek iOS Safari / Android kayıt testi, gerçek Supabase Storage'a karşı test,
+  gerçek YouTube anahtarıyla arama testi.
 
 ## Test sonuçları (Faz 2, 3 Aralık 2026)
 

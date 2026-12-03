@@ -12,6 +12,9 @@ export type ErrorCode =
   | "version_conflict"
   | "idempotency_conflict"
   | "unsupported_media_type"
+  | "payload_too_large"
+  | "too_many_requests"
+  | "search_unavailable"
   | "internal";
 
 const STATUS: Record<ErrorCode, number> = {
@@ -27,6 +30,9 @@ const STATUS: Record<ErrorCode, number> = {
   version_conflict: 409,
   idempotency_conflict: 409,
   unsupported_media_type: 415,
+  payload_too_large: 413,
+  too_many_requests: 429,
+  search_unavailable: 503,
   internal: 500,
 };
 

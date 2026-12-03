@@ -6,6 +6,8 @@ import "../globals.css";
 import { getDictionary } from "@/lib/i18n";
 import { isLocale, locales } from "@/lib/i18n/config";
 import { I18nProvider } from "@/lib/i18n/client";
+import { Snow } from "@/components/landing/Snow";
+import { AmbientMusicProvider } from "@/components/ui/AmbientMusic";
 
 const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter", display: "swap" });
 const fraunces = Fraunces({
@@ -51,8 +53,9 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
         >
           {dict.common.skipToContent}
         </a>
+        <Snow />
         <I18nProvider locale={l} dict={dict}>
-          {children}
+          <AmbientMusicProvider>{children}</AmbientMusicProvider>
         </I18nProvider>
       </body>
     </html>

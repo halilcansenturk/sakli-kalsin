@@ -1,11 +1,12 @@
 import "server-only";
-import { validateMemory, type MemoryData } from "@/lib/validation/memory";
+import { hasAnyContent, validateMemory, type MemoryData } from "@/lib/validation/memory";
 import { accepting, type Ctx } from "./context";
 import type { Queryable } from "./db";
 import { hmac, looksLikeToken, randomToken } from "./crypto";
 import { AppError } from "./errors";
 import { idemLookup, idemStore, isUniqueViolation, type IdemKey } from "./idempotency";
-import { isValidSlug } from "./boxes";
+import { isValidSlug } from "./slug";
+import { abandonPrepared, commitMedia, dropAssets, flushDeletions, prepareMedia, type PreparedMedia } from "./uploads";
 
 export const MAX_EDITS = 5;
 const VISITOR_DAYS = 400;
@@ -90,6 +91,7 @@ export async function submitMemory(
 ): Promise<SubmittedMemory> {
   const v = validateMemory(input);
   if (!v.ok) throw new AppError("invalid_input", v.errors as Record<string, string>);
+  if (!hasAnyContent(v.data)) throw new AppError("invalid_input", { message: "atLeastOne" });
 
   const idem: IdemKey = idemKey
     ? { scope: `memory:${slug}`, key: idemKey, request: { ...v.data, v: visitorToken ? hmac(ctx.secrets.sessionSecret, visitorToken) : null } }
@@ -97,8 +99,22 @@ export async function submitMemory(
   const prior = await idemLookup<SubmittedMemory>(ctx, idem);
   if (prior) return prior;
 
+  // Yavaş medya işini transaction'dan önce yap; kutu kapalıysa hiç başlama.
+  const pre = await boxBySlug(ctx.db, slug);
+  assertOpen(ctx, pre);
+  if (await visitorHasMemory(ctx, pre.id, visitorToken)) throw new AppError("already_submitted");
+  const prepared: (PreparedMedia | null)[] = [];
   try {
-    return await ctx.db.tx(async (q) => {
+    prepared.push(await prepareMedia(ctx, pre.id, "audio", v.data.audio));
+    prepared.push(await prepareMedia(ctx, pre.id, "photo", v.data.photo));
+  } catch (e) {
+    await abandonPrepared(ctx, prepared);
+    throw e;
+  }
+  const [audio, photo] = [prepared[0] ?? null, prepared[1] ?? null];
+
+  try {
+    const result = await ctx.db.tx(async (q) => {
       const box = await boxBySlug(q, slug);
       // Kapanış sınırı: kontrol, kaydı yazan transaction'ın içinde yapılır.
       assertOpen(ctx, box);
@@ -109,12 +125,17 @@ export async function submitMemory(
         vid = newVisitor.id;
       }
       const d = v.data;
+      if (box.id !== pre.id) throw new AppError("not_found");
+      if (audio) await commitMedia(ctx, q, box.id, audio);
+      if (photo) await commitMedia(ctx, q, box.id, photo);
       const inserted = await q.query<{ id: string }>(
-        `insert into memories (box_id, visitor_id, sender_name, message, song_url, public_consent, created_at, updated_at)
-         values ($1, $2, $3, $4, $5, $6, $7, $7)
+        `insert into memories (box_id, visitor_id, sender_name, message, song_url, song_title, artist_name, song_note,
+                               audio_asset_id, photo_asset_id, public_consent, created_at, updated_at)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)
          on conflict (box_id, visitor_id) do nothing
          returning id`,
-        [box.id, vid, d.senderName, d.message, d.songUrl, d.publicConsent, ctx.now],
+        [box.id, vid, d.senderName, d.message, d.songUrl, d.songTitle, d.artistName, d.songNote,
+         audio?.assetId ?? null, photo?.assetId ?? null, d.publicConsent, ctx.now],
       );
       if (!inserted.length) throw new AppError("already_submitted");
       const memoryId = inserted[0].id;
@@ -137,7 +158,10 @@ export async function submitMemory(
       await idemStore(ctx, idem, result, q);
       return result;
     });
+    await flushDeletions(ctx, [audio?.stagingPath, photo?.stagingPath].filter((x): x is string => !!x));
+    return result;
   } catch (e) {
+    await abandonPrepared(ctx, [audio, photo]);
     if (idem && isUniqueViolation(e, "mutation_idempotency")) {
       const again = await idemLookup<SubmittedMemory>(ctx, idem);
       if (again) return again;
@@ -147,6 +171,14 @@ export async function submitMemory(
     throw e;
   }
 }
+
+async function visitorHasMemory(ctx: Ctx, boxId: string, visitorToken: string | undefined) {
+  const vid = await visitorId(ctx, visitorToken, ctx.db);
+  if (!vid) return false;
+  const [m] = await ctx.db.query("select 1 from memories where box_id = $1 and visitor_id = $2", [boxId, vid]);
+  return !!m;
+}
+
 
 /* ------------------------------------------------------------------ */
 /* Gönderici (düzenleme) oturumu                                        */
@@ -191,13 +223,21 @@ type SessionMemory = {
   sender_name: string | null;
   message: string | null;
   song_url: string | null;
+  song_title: string | null;
+  artist_name: string | null;
+  song_note: string | null;
+  audio_asset_id: string | null;
+  photo_asset_id: string | null;
+  audio_duration_ms: number | null;
+  photo_width: number | null;
+  photo_height: number | null;
   public_consent: boolean;
   edit_count: number;
   version: number;
 };
 
 /** Oturum yalnız kendi hatırasına ve yalnız bu slug'daki kutuya yetkilidir. */
-async function senderSession(
+export async function senderSession(
   ctx: Ctx,
   slug: string,
   sessionToken: string | undefined,
@@ -207,10 +247,15 @@ async function senderSession(
   if (!isValidSlug(slug) || !looksLikeToken(sessionToken)) return null;
   const [row] = await q.query<SessionMemory>(
     `select m.id as memory_id, m.box_id, b.status as box_status, b.accepting_memories as box_accepting,
-            m.status, m.sender_name, m.message, m.song_url, m.public_consent, m.edit_count, m.version
+            m.status, m.sender_name, m.message, m.song_url, m.song_title, m.artist_name, m.song_note,
+            m.audio_asset_id, m.photo_asset_id, a.duration_ms as audio_duration_ms,
+            p.width as photo_width, p.height as photo_height,
+            m.public_consent, m.edit_count, m.version
        from sender_sessions s
        join memories m on m.id = s.memory_id
        join boxes b on b.id = m.box_id
+       left join media_assets a on a.id = m.audio_asset_id
+       left join media_assets p on p.id = m.photo_asset_id
       where s.session_hash = $1 and s.revoked_at is null and s.expires_at > $2 and b.public_slug = $3
       ${forUpdate ? "for update of m" : ""}`,
     [hmac(ctx.secrets.sessionSecret, `sender:${sessionToken}`), ctx.now, slug],
@@ -224,6 +269,11 @@ export type SenderView =
       senderName: string | null;
       message: string | null;
       songUrl: string | null;
+      songTitle: string | null;
+      artistName: string | null;
+      songNote: string | null;
+      audio: { id: string; durationMs: number } | null;
+      photo: { id: string; width: number; height: number } | null;
       publicConsent: boolean;
       editsUsed: number;
       editsRemaining: number;
@@ -249,6 +299,11 @@ export async function getSenderView(ctx: Ctx, slug: string, sessionToken: string
     senderName: m.sender_name,
     message: m.message,
     songUrl: m.song_url,
+    songTitle: m.song_title,
+    artistName: m.artist_name,
+    songNote: m.song_note,
+    audio: m.audio_asset_id ? { id: m.audio_asset_id, durationMs: m.audio_duration_ms ?? 0 } : null,
+    photo: m.photo_asset_id ? { id: m.photo_asset_id, width: m.photo_width ?? 0, height: m.photo_height ?? 0 } : null,
     publicConsent: m.public_consent,
     editsUsed: m.edit_count,
     editsRemaining: remaining,
@@ -258,11 +313,19 @@ export async function getSenderView(ctx: Ctx, slug: string, sessionToken: string
 
 export type EditResult = { changed: boolean; editsRemaining: number; version: number };
 
+const sameMedia = (current: string | null, ref: MemoryData["audio"]) =>
+  ref === "keep" || (ref === null && current === null);
+
 function sameContent(m: SessionMemory, d: MemoryData) {
   return (
     m.sender_name === d.senderName &&
     m.message === d.message &&
     m.song_url === d.songUrl &&
+    m.song_title === d.songTitle &&
+    m.artist_name === d.artistName &&
+    m.song_note === d.songNote &&
+    sameMedia(m.audio_asset_id, d.audio) &&
+    sameMedia(m.photo_asset_id, d.photo) &&
     m.public_consent === d.publicConsent
   );
 }
@@ -290,8 +353,32 @@ export async function editMemory(
   const prior = await idemLookup<EditResult>(ctx, idem);
   if (prior) return prior;
 
+  // Ön kontrol (transaction dışında): yetki, açık kampanya ve hak — yavaş medya işinden önce.
+  const pre = await senderSession(ctx, slug, sessionToken, ctx.db);
+  if (!pre) throw new AppError("unauthorized");
+  if (pre.status === "deleted") throw new AppError("not_found");
+  if (!accepting(ctx)) throw new AppError("campaign_closed");
+  if (pre.box_status !== "active" || !pre.box_accepting || pre.status !== "active") throw new AppError("box_closed");
+  if (pre.version !== expected) throw new AppError("version_conflict");
+  if (!hasAnyContent(v.data, { audio: !!pre.audio_asset_id, photo: !!pre.photo_asset_id })) {
+    throw new AppError("invalid_input", { message: "atLeastOne" });
+  }
+  if (sameContent(pre, v.data)) return { changed: false, editsRemaining: MAX_EDITS - pre.edit_count, version: pre.version };
+  if (pre.edit_count >= MAX_EDITS) throw new AppError("no_edits_left");
+
+  const prepared: (PreparedMedia | null)[] = [];
   try {
-    return await ctx.db.tx(async (q) => {
+    prepared.push(await prepareMedia(ctx, pre.box_id, "audio", v.data.audio));
+    prepared.push(await prepareMedia(ctx, pre.box_id, "photo", v.data.photo));
+  } catch (e) {
+    await abandonPrepared(ctx, prepared);
+    throw e;
+  }
+  const [audio, photo] = [prepared[0] ?? null, prepared[1] ?? null];
+  let removed: string[] = [];
+
+  try {
+    const result = await ctx.db.tx(async (q) => {
       const m = await senderSession(ctx, slug, sessionToken, q, true);
       if (!m) throw new AppError("unauthorized");
       if (m.status === "deleted") throw new AppError("not_found");
@@ -303,20 +390,35 @@ export async function editMemory(
       }
       if (m.edit_count >= MAX_EDITS) throw new AppError("no_edits_left");
       const d = v.data;
+      if (audio) await commitMedia(ctx, q, m.box_id, audio);
+      if (photo) await commitMedia(ctx, q, m.box_id, photo);
+      const nextAudio = d.audio === "keep" ? m.audio_asset_id : (audio?.assetId ?? null);
+      const nextPhoto = d.photo === "keep" ? m.photo_asset_id : (photo?.assetId ?? null);
       const rows = await q.query<{ edit_count: number; version: number }>(
         `update memories
-            set sender_name = $1, message = $2, song_url = $3, public_consent = $4,
-                edit_count = edit_count + 1, version = version + 1, updated_at = $5
-          where id = $6 and version = $7 and edit_count < ${MAX_EDITS} and status = 'active'
+            set sender_name = $1, message = $2, song_url = $3, song_title = $4, artist_name = $5, song_note = $6,
+                audio_asset_id = $7, photo_asset_id = $8, public_consent = $9,
+                edit_count = edit_count + 1, version = version + 1, updated_at = $10
+          where id = $11 and version = $12 and edit_count < ${MAX_EDITS} and status = 'active'
           returning edit_count, version`,
-        [d.senderName, d.message, d.songUrl, d.publicConsent, ctx.now, m.memory_id, expected],
+        [d.senderName, d.message, d.songUrl, d.songTitle, d.artistName, d.songNote,
+         nextAudio, nextPhoto, d.publicConsent, ctx.now, m.memory_id, expected],
       );
       if (!rows.length) throw new AppError("version_conflict");
+      // Değiştirilen/kaldırılan eski dosyalar: kayıt silinir, dosya silme kuyruğuna girer.
+      removed = await dropAssets(q, [
+        m.audio_asset_id !== nextAudio ? m.audio_asset_id : null,
+        m.photo_asset_id !== nextPhoto ? m.photo_asset_id : null,
+      ]);
       const result: EditResult = { changed: true, editsRemaining: MAX_EDITS - rows[0].edit_count, version: rows[0].version };
       await idemStore(ctx, idem, result, q);
       return result;
     });
+    await flushDeletions(ctx, [...removed, ...[audio?.stagingPath, photo?.stagingPath].filter((x): x is string => !!x)]);
+    if (!result.changed) await abandonPrepared(ctx, [audio, photo]);
+    return result;
   } catch (e) {
+    await abandonPrepared(ctx, [audio, photo]);
     if (idem && isUniqueViolation(e, "mutation_idempotency")) {
       const again = await idemLookup<EditResult>(ctx, idem);
       if (again) return again;
@@ -330,17 +432,33 @@ export async function editMemory(
  * Düzenleme hakkını sıfırlamaz, yeni gönderim hakkı doğurmaz (tombstone kalır).
  */
 export async function deleteOwnMemory(ctx: Ctx, slug: string, sessionToken: string | undefined) {
-  await ctx.db.tx(async (q) => {
+  const removed = await ctx.db.tx(async (q) => {
     const m = await senderSession(ctx, slug, sessionToken, q, true);
     if (!m) throw new AppError("unauthorized");
-    await q.query(
-      `update memories set status = 'deleted', deleted_at = $2, updated_at = $2,
-              sender_name = null, message = null, song_url = null, song_title = null, artist_name = null, song_note = null,
-              public_consent = false
-        where id = $1 and status <> 'deleted'`,
-      [m.memory_id, ctx.now],
-    );
+    return tombstoneMemory(ctx, q, m.memory_id);
   });
+  if (removed) await flushDeletions(ctx, removed);
+}
+
+/**
+ * İçeriği ve medyayı kaldırır, veri içermeyen tombstone bırakır.
+ * Silinecek dosya yollarını döner; hatıra yoksa/zaten silinmişse null.
+ */
+export async function tombstoneMemory(ctx: Ctx, q: Queryable, memoryId: string, boxId?: string): Promise<string[] | null> {
+  const [old] = await q.query<{ audio_asset_id: string | null; photo_asset_id: string | null }>(
+    `select audio_asset_id, photo_asset_id from memories
+      where id = $1 and status <> 'deleted' ${boxId ? "and box_id = $2" : ""} for update`,
+    boxId ? [memoryId, boxId] : [memoryId],
+  );
+  if (!old) return null;
+  await q.query(
+    `update memories set status = 'deleted', deleted_at = $2, updated_at = $2,
+            sender_name = null, message = null, song_url = null, song_title = null, artist_name = null, song_note = null,
+            audio_asset_id = null, photo_asset_id = null, public_consent = false
+      where id = $1`,
+    [memoryId, ctx.now],
+  );
+  return dropAssets(q, [old.audio_asset_id, old.photo_asset_id]);
 }
 
 /** Paylaşım iznini geri çekme: her zaman mümkün, hak tüketmez. */

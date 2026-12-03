@@ -732,11 +732,11 @@ Native mobil uygulama, ücretli sistem, sosyal ağ/takip/sohbet, herkesin hatır
 
 ### Faz 3 — Şarkı ve özel medya
 - [ ] Şarkı URL doğrulama + gerçek katalog araması, isteğe bağlı not, açılış sonrası dış link.
-- [ ] Private upload intent, boyut ve tür limitleri, finalize/cleanup.
-- [ ] Ses kaydı ve oynatma; gerçek süre ve dosya doğrulama.
-- [ ] Fotoğraf yükleme, yeniden encode ve metadata temizleme.
-- [ ] Dört tür aynı hatırada; medya değiştirme ve hak sayımı. Ses dalgası, zarf/plak/kaset/polaroid açılışları, yeni nesne animasyonu.
-- [ ] Tüm içeriklerde kilit, sahiplik, limit, rapor ve silme testleri.
+- [x] Private upload intent, boyut ve tür limitleri, finalize/cleanup. (Periyodik temizlik işi Faz 4 cron'una bağlanacak.)
+- [x] Ses kaydı ve oynatma; gerçek süre ve dosya doğrulama. (Gerçek iOS Safari cihaz testi bekliyor.)
+- [x] Fotoğraf yükleme, yeniden encode ve metadata temizleme.
+- [x] Dört tür aynı hatırada; medya değiştirme ve hak sayımı. Ses dalgası, zarf/plak/kaset/polaroid açılışları, yeni nesne animasyonu. (Gerçek iOS Safari cihaz testi bekliyor.)
+- [x] Tüm içeriklerde kilit, sahiplik, limit, rapor ve silme testleri. (Sahip şikâyeti; public şikâyet Faz 5, moderasyon Faz 6.)
 
 ### Faz 4 — E-posta ve zamanlama
 - [ ] İsteğe bağlı e-posta alanı, doğrulama ve hatırlatma tercihi.

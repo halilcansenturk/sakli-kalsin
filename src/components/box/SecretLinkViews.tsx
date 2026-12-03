@@ -5,9 +5,22 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useI18n } from "@/lib/i18n/client";
 import { format } from "@/lib/i18n";
 import { api, apiMessage, newIdemKey } from "@/lib/api-client";
-import { validateMemory } from "@/lib/validation/memory";
 import { Card } from "@/components/ui/PageShell";
-import { MemoryFields, focusFirstError, btnPrimary, btnQuiet, btnDanger, type FieldErrors, type MemoryForm } from "./Views";
+import {
+  EMPTY_FORM,
+  MemoryFields,
+  checkMemory,
+  dropRejectedRefs,
+  focusFirstError,
+  uploadPendingMedia,
+  btnPrimary,
+  btnQuiet,
+  btnDanger,
+  type FieldErrors,
+  type MediaState,
+  type MemoryForm,
+} from "./Views";
+import { NO_MEDIA } from "./MediaFields";
 
 /**
  * URL fragment'ındaki (#) gizli tokenı okur, adres çubuğundan HEMEN siler ve döner.
@@ -72,6 +85,11 @@ type SenderView =
       senderName: string | null;
       message: string | null;
       songUrl: string | null;
+      songTitle: string | null;
+      artistName: string | null;
+      songNote: string | null;
+      audio: { id: string; durationMs: number } | null;
+      photo: { id: string; width: number; height: number } | null;
       publicConsent: boolean;
       editsRemaining: number;
       version: number;
@@ -83,7 +101,8 @@ export function EditMemoryView({ slug }: { slug: string }) {
   const { dict } = useI18n();
   const [view, setView] = useState<SenderView | null>(null);
   const [fatal, setFatal] = useState<string | null>(null);
-  const [form, setForm] = useState<MemoryForm>({ senderName: "", message: "", songUrl: "", publicConsent: false });
+  const [form, setForm] = useState<MemoryForm>(EMPTY_FORM);
+  const [media, setMedia] = useState<MediaState>({ audio: NO_MEDIA, photo: NO_MEDIA });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -102,7 +121,14 @@ export function EditMemoryView({ slug }: { slug: string }) {
         senderName: r.data.senderName ?? "",
         message: r.data.message ?? "",
         songUrl: r.data.songUrl ?? "",
+        songTitle: r.data.songTitle ?? "",
+        artistName: r.data.artistName ?? "",
+        songNote: r.data.songNote ?? "",
         publicConsent: r.data.publicConsent,
+      });
+      setMedia({
+        audio: r.data.audio ? { state: "existing", id: r.data.audio.id } : NO_MEDIA,
+        photo: r.data.photo ? { state: "existing", id: r.data.photo.id } : NO_MEDIA,
       });
     }
   };
@@ -132,28 +158,39 @@ export function EditMemoryView({ slug }: { slug: string }) {
     e.preventDefault();
     if (busy || view?.state !== "editable") return;
     setMsg(null);
-    const v = validateMemory(form);
-    if (!v.ok) {
-      setErrors(v.errors);
-      focusFirstError(v.errors);
+    const invalid = checkMemory(form, media);
+    if (invalid) {
+      setErrors(invalid);
+      focusFirstError(invalid);
       return;
     }
     setBusy(true);
+    const up = await uploadPendingMedia(slug, media, setMedia);
+    if (!up.ok) {
+      setBusy(false);
+      if (up.fields) {
+        setErrors(up.fields);
+        focusFirstError(up.fields);
+      } else setMsg(apiMessage(dict.api, up.code));
+      return;
+    }
     idemKey.current ??= newIdemKey();
     const r = await api<{ changed: boolean; editsRemaining: number; version: number }>(
       "PATCH",
       "/api/sender/memory",
-      { slug, expectedVersion: view.version, memory: form },
+      { slug, expectedVersion: view.version, memory: { ...form, audio: up.audio, photo: up.photo } },
       idemKey.current,
     );
     setBusy(false);
     idemKey.current = null;
     if (r.ok) {
-      setView({ ...view, ...form, editsRemaining: r.data.editsRemaining, version: r.data.version });
       setMsg(r.data.changed ? format(dict.edit.saved, { count: r.data.editsRemaining }) : dict.edit.unchanged);
+      // Sunucudaki güncel hâli (yeni medya kimlikleri dahil) yeniden oku.
+      await load();
       return;
     }
     if (r.code === "invalid_input" && r.fields) {
+      dropRejectedRefs(r.fields as FieldErrors, setMedia);
       setErrors(r.fields as FieldErrors);
       focusFirstError(r.fields as FieldErrors);
     } else {
@@ -249,8 +286,11 @@ export function EditMemoryView({ slug }: { slug: string }) {
         {noneLeft ? <p className="text-muted">{dict.edit.noEditsLeft}</p> : null}
         <fieldset disabled={noneLeft} className="flex flex-col gap-5 disabled:opacity-70">
           <MemoryFields
+            slug={slug}
             form={form}
             setForm={setForm}
+            media={media}
+            setMedia={setMedia}
             errors={errors}
             clearError={(k) => errors[k] && setErrors((er) => ({ ...er, [k]: undefined }))}
           />

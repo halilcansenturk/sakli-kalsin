@@ -24,8 +24,8 @@ const MOCK = {
   editUrl: "http://localhost:3000/edit/MOCK-ornek-slug#MOCK-duzenleme-token-gercek-degil",
   counts: { total: 7, message: 5, song: 4, audio: 0, photo: 0 },
   memories: [
-    { id: "00000000-0000-4000-8000-000000000001", senderName: "MOCK Ece", message: "MOCK — Belki sana hiç söylemedim ama iyi ki tanışmışız.", songUrl: null, publicConsent: true, createdAt: "2026-12-10T18:30:00.000Z" },
-    { id: "00000000-0000-4000-8000-000000000002", senderName: null, message: null, songUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", publicConsent: false, createdAt: "2026-12-12T09:05:00.000Z" },
+    { id: "00000000-0000-4000-8000-000000000001", senderName: "MOCK Ece", message: "MOCK — Belki sana hiç söylemedim ama iyi ki tanışmışız.", songUrl: null, songTitle: null, artistName: null, songNote: null, audio: null, photo: null, publicConsent: true, createdAt: "2026-12-10T18:30:00.000Z" },
+    { id: "00000000-0000-4000-8000-000000000002", senderName: null, message: null, songUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", songTitle: "MOCK Şarkı", artistName: "MOCK Sanatçı", songNote: "MOCK not", audio: null, photo: null, publicConsent: false, createdAt: "2026-12-12T09:05:00.000Z" },
   ],
 };
 

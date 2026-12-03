@@ -7,4 +7,20 @@ export const brand = {
     tr: "Zamanı geldiğinde aç.",
     en: "Open it when the time comes.",
   },
+  /**
+   * İsteğe bağlı arka plan müziği. Yalnız kullanıcı ♪ düğmesine basınca, YouTube'un
+   * resmi gömülü oynatıcısıyla (youtube-nocookie) çalar; dosya sunucuda tutulmaz.
+   * Gömmeye açık olduğu oEmbed ile doğrulandı (3 Aralık 2026).
+   */
+  ambientMusic: {
+    /**
+     * Telifsiz/lisanslı bir ses dosyası (ör. "/audio/ambient.mp3", public/ altında) verilirse
+     * müzik görünür oynatıcı olmadan, kısık sesle arka planda çalar ve YouTube kullanılmaz.
+     * Dosyanın kullanım hakkı (lisans) belgelenmeden buraya yol yazılmamalı.
+     */
+    file: null as string | null,
+    videoId: "5q5tOtdKA2U",
+    title: "Blue Christmas (Piano Version)",
+    artist: "Clavier",
+  },
 } as const;

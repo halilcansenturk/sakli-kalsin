@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { brand } from "@/lib/brand";
 import { LanguageSwitcher } from "./LanguageSwitcher";
+import { MusicToggle } from "./AmbientMusic";
 
 export function SiteHeader({ homeLabel }: { homeLabel: string }) {
   return (
@@ -13,7 +14,10 @@ export function SiteHeader({ homeLabel }: { homeLabel: string }) {
         {brand.wordmark.slice(0, -1)}
         <span className="text-accent">.</span>
       </Link>
-      <LanguageSwitcher />
+      <div className="flex items-center gap-2">
+        <MusicToggle />
+        <LanguageSwitcher />
+      </div>
     </header>
   );
 }
