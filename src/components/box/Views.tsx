@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { KeyRound, ShieldAlert, Lock, ExternalLink, Trash2, Flag } from "lucide-react";
+import { KeyRound, ShieldAlert, Lock, ExternalLink, Trash2, Flag, Download, Globe, EyeOff } from "lucide-react";
 import { useI18n } from "@/lib/i18n/client";
 import { format } from "@/lib/i18n";
 import { possessive } from "@/lib/i18n/possessive";
@@ -30,6 +30,8 @@ import { ShareButtons } from "@/components/share/ShareButtons";
 import { Countdown } from "@/components/landing/Countdown";
 import { CassetteIcon, EnvelopeIcon, PolaroidIcon, VinylIcon } from "@/components/icons/MemoryIcons";
 import { EnvelopeOpening, VinylOpening, useReveal } from "./Reveal";
+import { OpeningCeremony, ReplayOpeningButton, useOpeningCeremony } from "./Opening";
+import { xIntentUrl } from "@/components/share/ShareButtons";
 import { OwnerEmailCard, type OwnerEmailState } from "@/components/email/EmailViews";
 import { REPORT_DETAILS_MAX, REPORT_REASONS, type ReportReason } from "@/lib/validation/report";
 
@@ -749,21 +751,39 @@ export type OwnerMemory = {
   createdAt: string;
 };
 
+type MemoryKind = "message" | "song" | "audio" | "photo";
+const KINDS: MemoryKind[] = ["message", "song", "audio", "photo"];
+const hasKind = (m: CardMemory, k: MemoryKind) =>
+  k === "message" ? !!m.message : k === "song" ? !!m.songUrl : k === "audio" ? !!m.audio : !!m.photo;
+
+export type Sharing = { visibility: "private" | "public"; consentCount: number };
+
 export function OwnerOpenedView({
   slug,
   memories: initial,
   nextCursor: initialCursor,
+  total,
   email,
+  sharing,
+  publicUrl,
+  siteUrl,
 }: {
   slug: string;
   memories: OwnerMemory[];
   nextCursor: string | null;
+  total: number;
   email?: OwnerEmailState;
+  sharing: Sharing;
+  publicUrl: string;
+  siteUrl: string;
 }) {
   const { dict, locale } = useI18n();
   const [memories, setMemories] = useState(initial);
   const [cursor, setCursor] = useState(initialCursor);
   const [msg, setMsg] = useState<string | null>(null);
+  const [kind, setKind] = useState<MemoryKind | null>(null);
+  const ceremony = useOpeningCeremony(slug);
+  const shown = kind ? memories.filter((m) => hasKind(m, kind)) : memories;
   const df = new Intl.DateTimeFormat(intlLocale[locale], {
     dateStyle: "medium",
     timeStyle: "short",
@@ -791,12 +811,34 @@ export function OwnerOpenedView({
 
   return (
     <div className="flex flex-col gap-5">
+      {ceremony.playing ? <OpeningCeremony onDone={ceremony.finish} /> : null}
       <h1 className="text-center font-display text-4xl text-cream">{dict.owner.openedTitle}</h1>
+      {memories.length > 0 ? <ReplayOpeningButton onClick={ceremony.replay} /> : null}
+      {memories.length > 0 ? (
+        <div role="group" aria-label={dict.openedExtras.filterLabel} className="flex flex-wrap justify-center gap-2">
+          {[null, ...KINDS].map((k) => (
+            <button
+              key={k ?? "all"}
+              type="button"
+              aria-pressed={kind === k}
+              onClick={() => setKind(k)}
+              className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold ${
+                kind === k ? "border-accent bg-accent text-night" : "border-line bg-surface text-cream hover:border-accent"
+              }`}
+            >
+              {k ? dict.types[k].title : dict.openedExtras.filterAll}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {kind && cursor ? <p className="text-center text-xs text-muted">{dict.openedExtras.filterPartial}</p> : null}
       {memories.length === 0 ? (
         <Card className="text-center text-muted">{dict.owner.empty}</Card>
+      ) : shown.length === 0 ? (
+        <Card className="text-center text-muted">{dict.openedExtras.filterEmpty}</Card>
       ) : (
         <ul className="flex flex-col gap-4">
-          {memories.map((m) => (
+          {shown.map((m) => (
             <li key={m.id}>
               <OpenedMemoryCard slug={slug} m={m} when={df.format(new Date(m.createdAt))} onDelete={() => remove(m.id)} />
             </li>
@@ -811,13 +853,19 @@ export function OwnerOpenedView({
       <p role="status" className={msg ? "text-sm text-error" : "sr-only"}>
         {msg ?? ""}
       </p>
+      {total > 0 ? <StatShareCard count={total} siteUrl={siteUrl} /> : null}
+      <PublicShareCard slug={slug} initial={sharing} publicUrl={`${publicUrl}/memories`} />
+      {total > 0 ? <ExportCard slug={slug} /> : null}
       {email !== undefined ? <OwnerEmailCard slug={slug} initial={email} /> : null}
       <OwnerControls slug={slug} accepting={false} allowToggle={false} />
     </div>
   );
 }
 
-function OpenedMemoryCard({ slug, m, when, onDelete }: { slug: string; m: OwnerMemory; when: string; onDelete: () => void }) {
+/** Açılmış hatıra kartı. `onDelete` yoksa salt okunur (herkese açık sayfa): silme/şikâyet/izin bilgisi yok. */
+type CardMemory = Omit<OwnerMemory, "id" | "publicConsent"> & { id?: string; publicConsent?: boolean };
+
+function OpenedMemoryCard({ slug, m, when, onDelete }: { slug: string; m: CardMemory; when: string; onDelete?: () => void }) {
   const { dict } = useI18n();
   const { ref, phase } = useReveal<HTMLElement>();
   const [reporting, setReporting] = useState(false);
@@ -880,6 +928,7 @@ function OpenedMemoryCard({ slug, m, when, onDelete }: { slug: string; m: OwnerM
           <PolaroidPhoto src={mediaUrl(slug, m.photo.id)} width={m.photo.width} height={m.photo.height} />
         </div>
       ) : null}
+      {onDelete && m.id ? (
       <footer className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
         <span>{m.publicConsent ? dict.owner.consentGiven : ""}</span>
         <div className="flex flex-wrap items-center gap-1">
@@ -903,7 +952,8 @@ function OpenedMemoryCard({ slug, m, when, onDelete }: { slug: string; m: OwnerM
           </button>
         </div>
       </footer>
-      {reporting ? <ReportForm slug={slug} memoryId={m.id} onClose={() => setReporting(false)} /> : null}
+      ) : null}
+      {reporting && m.id ? <ReportForm slug={slug} memoryId={m.id} onClose={() => setReporting(false)} /> : null}
     </article>
   );
 }
@@ -980,5 +1030,164 @@ function ReportForm({ slug, memoryId, onClose }: { slug: string; memoryId: strin
         </button>
       </div>
     </form>
+  );
+}
+
+function StatShareCard({ count, siteUrl }: { count: number; siteUrl: string }) {
+  const { dict } = useI18n();
+  const t = dict.openedExtras;
+  // Yalnız sayı ve ana sayfa bağlantısı paylaşılır; kutu bağlantısı veya içerik asla.
+  const href = xIntentUrl(format(t.statText, { count: String(count) }), siteUrl);
+  return (
+    <Card className="flex flex-col gap-3">
+      <h2 className="font-display text-xl text-cream">{t.statTitle}</h2>
+      <p className="text-sm text-muted">{t.statNote}</p>
+      <a href={href} target="_blank" rel="noopener noreferrer" className={btnQuiet}>
+        {dict.created.shareX}
+      </a>
+    </Card>
+  );
+}
+
+function PublicShareCard({ slug, initial, publicUrl }: { slug: string; initial: Sharing; publicUrl: string }) {
+  const { dict } = useI18n();
+  const t = dict.publicShare;
+  const [sharing, setSharing] = useState(initial);
+  const [agree, setAgree] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const change = async (visibility: "public" | "private") => {
+    setBusy(true);
+    const r = await api<{ sharing: Sharing }>("PATCH", "/api/owner/box", { slug, visibility, confirm: visibility === "public" ? agree : undefined });
+    setBusy(false);
+    if (r.ok) {
+      setSharing(r.data.sharing);
+      setAgree(false);
+      setMsg({ ok: true, text: visibility === "public" ? t.opened : t.hidden });
+    } else setMsg({ ok: false, text: apiMessage(dict.api, r.code) });
+  };
+
+  const isPublic = sharing.visibility === "public";
+  return (
+    <Card className="flex flex-col gap-3">
+      <h2 className="flex items-center gap-2 font-display text-xl text-cream">
+        <Globe className="h-5 w-5 text-accent" aria-hidden />
+        {t.title}
+      </h2>
+      <p className="text-sm text-muted">{isPublic ? t.isPublic : t.body}</p>
+      {isPublic ? (
+        <>
+          <CopyField id="public-memories-url" label={t.view} value={publicUrl} />
+          <a href={publicUrl} target="_blank" rel="noopener noreferrer" className={btnQuiet}>
+            {t.view}
+          </a>
+          <button type="button" disabled={busy} onClick={() => change("private")} className={btnQuiet}>
+            <EyeOff className="h-4 w-4" aria-hidden />
+            {t.hide}
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="text-sm text-cream">
+            {sharing.consentCount > 0 ? format(t.consentCount, { count: String(sharing.consentCount) }) : t.none}
+          </p>
+          <label className="flex items-start gap-3 text-sm text-cream">
+            <input
+              type="checkbox"
+              checked={agree}
+              onChange={(e) => setAgree(e.target.checked)}
+              className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--sk-accent)]"
+            />
+            {t.confirm}
+          </label>
+          <button type="button" disabled={busy || !agree} onClick={() => change("public")} className={btnPrimary}>
+            {t.open}
+          </button>
+          <p className="text-xs text-muted">{t.isPrivate}</p>
+        </>
+      )}
+      <p role="status" className={msg ? `text-sm ${msg.ok ? "text-cream" : "text-error"}` : "sr-only"}>
+        {msg?.text ?? ""}
+      </p>
+    </Card>
+  );
+}
+
+function ExportCard({ slug }: { slug: string }) {
+  const { dict } = useI18n();
+  const t = dict.exportZip;
+  return (
+    <Card className="flex flex-col gap-3">
+      <h2 className="font-display text-xl text-cream">{t.title}</h2>
+      <p className="text-sm text-muted">{t.body}</p>
+      {/* Düz bağlantı: tarayıcı dosyayı akış halinde indirir; çerez yalnız aynı site isteklerinde gider. */}
+      <a href={`/api/owner/export?slug=${encodeURIComponent(slug)}`} download className={`${btnPrimary} gap-2`}>
+        <Download className="h-4 w-4" aria-hidden />
+        {t.button}
+      </a>
+      <p className="text-xs text-muted">{t.note}</p>
+    </Card>
+  );
+}
+
+export type PublicMemoryItem = Omit<CardMemory, "id" | "publicConsent">;
+
+/** Herkese açık hatıralar: salt okunur kartlar; kimlik, silme, şikâyet yok. */
+export function PublicMemoriesView({
+  slug,
+  displayName,
+  memories: initial,
+  nextCursor: initialCursor,
+}: {
+  slug: string;
+  displayName: string;
+  memories: PublicMemoryItem[];
+  nextCursor: string | null;
+}) {
+  const { dict, locale } = useI18n();
+  const t = dict.publicMemories;
+  const [memories, setMemories] = useState(initial);
+  const [cursor, setCursor] = useState(initialCursor);
+  const df = new Intl.DateTimeFormat(intlLocale[locale], { dateStyle: "medium", timeZone: "Europe/Istanbul" });
+
+  const loadMore = async () => {
+    if (!cursor) return;
+    const r = await api<{ state: string; memories: PublicMemoryItem[]; nextCursor: string | null }>(
+      "GET",
+      `/api/public/memories?slug=${encodeURIComponent(slug)}&cursor=${encodeURIComponent(cursor)}`,
+    );
+    if (r.ok && r.data.state === "public") {
+      setMemories((m) => [...m, ...r.data.memories]);
+      setCursor(r.data.nextCursor);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-5">
+      <header className="text-center">
+        <h1 className="font-display text-3xl text-cream break-words">{format(t.title, { name: displayName })}</h1>
+        <p className="mt-2 text-sm text-muted">{t.subtitle}</p>
+      </header>
+      {memories.length === 0 ? (
+        <Card className="text-center text-muted">{t.empty}</Card>
+      ) : (
+        <ul className="flex flex-col gap-4">
+          {memories.map((m, i) => (
+            <li key={i}>
+              <OpenedMemoryCard slug={slug} m={m} when={df.format(new Date(m.createdAt))} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {cursor ? (
+        <button type="button" onClick={loadMore} className={btnQuiet}>
+          {dict.owner.loadMore}
+        </button>
+      ) : null}
+      <Link href="/" className={btnPrimary}>
+        {t.cta}
+      </Link>
+    </div>
   );
 }

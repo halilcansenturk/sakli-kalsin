@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { deleteBox, getOwnerView, setAcceptingMemories } from "@/lib/server/boxes";
 import { requestContext } from "@/lib/server/context";
+import { setVisibility } from "@/lib/server/public-box";
 import { AppError } from "@/lib/server/errors";
 import { assertSameOrigin, handle, json, ownerCookie, readCookie, readJson, clearSecureCookie } from "@/lib/server/http";
 
@@ -14,15 +15,19 @@ export async function GET(req: NextRequest) {
   });
 }
 
-/** PATCH /api/owner/box — gönderimi aç/kapat. */
+/** PATCH /api/owner/box — gönderimi aç/kapat; açılıştan sonra herkese aç/gizle ({ visibility, confirm }). */
 export async function PATCH(req: NextRequest) {
   return handle(async () => {
     assertSameOrigin(req);
     const body = await readJson(req, 1024);
     const slug = typeof body.slug === "string" ? body.slug : "";
-    if (typeof body.acceptingMemories !== "boolean") throw new AppError("invalid_input");
     const ctx = await requestContext();
-    await setAcceptingMemories(ctx, slug, await readCookie(ownerCookie(slug)), body.acceptingMemories);
+    const session = await readCookie(ownerCookie(slug));
+    if (body.visibility !== undefined) {
+      return json({ sharing: await setVisibility(ctx, slug, session, body.visibility, body.confirm) });
+    }
+    if (typeof body.acceptingMemories !== "boolean") throw new AppError("invalid_input");
+    await setAcceptingMemories(ctx, slug, session, body.acceptingMemories);
     return json({ ok: true });
   });
 }

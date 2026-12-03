@@ -745,10 +745,10 @@ Native mobil uygulama, ücretli sistem, sosyal ağ/takip/sohbet, herkesin hatır
 - [x] Sahte zamanlı test kampanyasında mail olmadan açılış, e-posta gönderimi ve tekrar çağrı senaryoları.
 
 ### Faz 5 — Açılış deneyimi, herkese açma, ZIP ve istatistik
-- [ ] Gece yarısı otomatik server doğrulama, açılış animasyonu, reduced motion.
-- [ ] Public izin yönetimi, ayrı görünüm, private'a geri dönüş; no-store medya proxy.
-- [ ] Ücretsiz ZIP, kaynak/egress limitleri, arşiv silme ve güvenlik testleri.
-- [ ] Gerçek aggregate istatistikler, polling/cache ve tutarlılık testleri.
+- [x] Gece yarısı otomatik server doğrulama, açılış animasyonu, reduced motion.
+- [x] Public izin yönetimi, ayrı görünüm, private'a geri dönüş; no-store medya proxy. (Herkese açık sayfadan şikâyet bot korumasıyla Faz 6'da.)
+- [x] Ücretsiz ZIP, kaynak/egress limitleri, arşiv silme ve güvenlik testleri. (Akış halinde; geçici arşiv dosyası oluşmaz.)
+- [x] Gerçek aggregate istatistikler, polling/cache ve tutarlılık testleri.
 
 ### Faz 6 — Paylaşım, güvenlik, yönetici ve reklam
 - [ ] X paylaşım metni, OG görseli, native share/kopyalama.

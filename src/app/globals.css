@@ -154,6 +154,33 @@ fieldset {
 @keyframes sk-spin { to { transform: rotate(360deg); } }
 @keyframes sk-vinyl-out { from { transform: translateX(-16px); } to { transform: none; } }
 
+/* 1 Ocak açılış sahnesi (bkz. components/box/Opening.tsx) — toplam ~4 sn */
+.sk-ceremony { animation: sk-fade-in 0.4s ease-out both; }
+.sk-ceremony-lid { transform-box: fill-box; transform-origin: 0% 100%; animation: sk-lid-open 1.1s cubic-bezier(0.3, 1.2, 0.5, 1) 0.6s both; }
+.sk-ceremony-beam { transform-box: fill-box; transform-origin: 50% 100%; animation: sk-beam 1.6s ease-out 1s both; }
+.sk-ceremony-glow { background: radial-gradient(closest-side, rgb(254 218 117 / 0.35), transparent); animation: sk-glow 1.6s ease-out 1s both; }
+.sk-ceremony-star { animation: sk-star-pop 1.2s ease-out 1.3s both; }
+.sk-ceremony-text { animation: sk-rise 0.7s ease-out 1.6s both; }
+@keyframes sk-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sk-lid-open {
+  0% { transform: none; }
+  25% { transform: translateY(-4px) rotate(-2deg); }
+  100% { transform: translate(-14px, -46px) rotate(-24deg); }
+}
+@keyframes sk-beam {
+  0% { opacity: 0; transform: scaleY(0.2); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes sk-glow {
+  0% { opacity: 0; transform: scale(0.6); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes sk-star-pop {
+  0% { opacity: 0; transform: scale(0.2); }
+  60% { opacity: 1; transform: scale(1.25); }
+  100% { opacity: 1; transform: none; }
+}
+
 /* Bekleme ekranı: yeni kabul edilen hatıra kutuya düşer */
 .sk-drop { animation: sk-drop 0.9s cubic-bezier(0.3, 1.3, 0.5, 1) both; }
 @keyframes sk-drop {

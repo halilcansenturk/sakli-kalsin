@@ -13,7 +13,8 @@
 | 2 — Kutu oluşturma, veritabanı, sahip erişimi | ✅ Tamamlandı (yerel; Supabase bağlantısı bekleniyor) |
 | 3 — Şarkı ve özel medya | ✅ Tamamlandı (gerçek YouTube anahtarıyla arama testi bekliyor) |
 | 4 — E-posta ve zamanlama | ✅ Kod tamam (Resend hesabı/alan adı ve cron kurulumu bekliyor; gerçek gönderim yapılmadı) |
-| 5–7 | Bekliyor |
+| 5 — Açılış, herkese açma, ZIP, istatistik | ✅ Tamamlandı (herkese açık sayfadan şikâyet Faz 6'ya bırakıldı) |
+| 6–7 | Bekliyor |
 
 **Çalışanlar:** kutu oluşturma (iki bağlantı), public hatıra sayfası, yazı + şarkı bağlantısı gönderimi,
 gizli düzenleme bağlantısı ve 5 düzenleme hakkı, sahip paneli (açılışa kadar yalnız sayılar), kabulü
@@ -23,11 +24,32 @@ encode, EXIF/GPS temizliği, ≤ 1600 px), şarkı adı/sanatçı/not, YouTube i
 Hatıra kartlarında açılış hareketleri (zarf açılır, plak kılıftan çıkar, kaset oturur, polaroid belirir)
 ve bekleme ekranında yeni kabul edilen hatıranın kutuya düşmesi (45 sn'de bir yalnız adet yoklaması).
 Açılıştan sonra kutu sahibi her hatırayı şikâyet edebilir (`POST /api/reports`; içerik kopyalanmaz).
-**Henüz yok (bilerek):** gece yarısı kutu açılış animasyonu (Faz 5), herkese açık sayfadan şikâyet (Faz 5),
+**Henüz yok (bilerek):** herkese açık sayfadan şikâyet (bot korumasıyla birlikte Faz 6),
 şikâyetleri inceleyen moderasyon paneli (Faz 6), rate limit / bot koruması (Faz 6), reklam.
 **Faz 4 ile eklenenler:** isteğe bağlı e-posta doğrulama, sahip panelinde e-posta/hatırlatma ayarları,
 doğrulanmış e-postayla erişim kurtarma, 1 Ocak hatırlatması (outbox + cron), tek tık abonelikten çıkma,
 geri dönen/şikâyet eden adresleri bastırma.
+**Faz 5 ile eklenenler:** 1 Ocak açılış sahnesi, türe göre filtre, sayı paylaşımı, kutuyu herkese
+açma/tekrar gizleme, salt okunur herkese açık hatıra sayfası, ücretsiz ZIP indirme, istatistik önbelleği.
+
+## Açılış, herkese açma ve ZIP (Faz 5)
+
+- **Açılış sahnesi** (`components/box/Opening.tsx`): sunucu kilidi açtıktan sonra sahip paneli ilk kez
+  yüklendiğinde bu tarayıcıda bir kez oynar (~4 sn; kapak kalkar, ışık yayılır). Atlanabilir (düğme / Esc),
+  "Açılışı yeniden oynat" ile tekrar izlenir, `prefers-reduced-motion` açıksa oynamaz. Kilitliyken içerik
+  zaten istemciye gelmediği için sahne kilidi açmaz; yalnız görseldir.
+- **Herkese açma** (`lib/server/public-box.ts`): varsayılan gizli. Yalnız açılıştan sonra ve açık onay
+  kutusuyla (`confirm: true`) açılır; gizlemek her zaman mümkündür. Herkese açık görünüm yalnız aktif,
+  göndericisi izin vermiş ve şikâyet edilmemiş hatıraları gösterir; hatıra kimliği, izin bayrağı, e-posta
+  dönmez. Sayfa `/h/[slug]/memories` (noindex), sayfalama `GET /api/public/memories` (no-store). Medya
+  aynı `/api/media/[id]` üzerinden her istekte yeniden yetkilendirilir: gizleyince erişim anında kesilir.
+- **ZIP** (`GET /api/owner/export?slug=`, `lib/server/export.ts`, fflate/MIT): yalnız sahip, yalnız
+  açılıştan sonra. `README.txt`, `hatiralar.txt`/`memories.txt`, `memories.json`, `songs.csv` (formül
+  enjeksiyonuna karşı kaçışlı), `audio/`, `photos/`. Akış halinde üretilir; geçici dosya yazılmaz, yani
+  silinmesi gereken arşiv kalıntısı oluşmaz. Kutu başına aynı anda 1, 10 dakikada en fazla 3 indirme
+  (süreç içi sınır; çok sunuculu kurulumda Faz 6'da paylaşılan rate limit'e taşınacak).
+- **İstatistikler**: her istekte kaynak tablolardan hesaplanır (ayrı sayaç yok, kayma olmaz); `/api/stats`
+  15 sn süreç içi önbellek + `s-maxage=30` CDN önbelleği.
 
 ## Teknoloji
 
@@ -179,6 +201,14 @@ bir zamanlayıcı gerekir (karar ürün sahibinde). Son çalışmalar `cron_hear
 
 `/dev/index` — kutu oluşturuldu, hatıra bırakma, gönderildi, sahip paneli, kapalı kutu ekranları.
 Tüm veriler **MOCK** etiketli örnektir; production build'de bu sayfalar 404 döner.
+
+## Test sonuçları (Faz 5, 4 Aralık 2026)
+
+- `lint` ✅ · `typecheck` ✅ · `test` ✅ 102/102 (10 herkese açma/ZIP/istatistik testi eklendi) · `build` ✅
+- Tarayıcı (dev-test kampanyası, açılış 4 dk sonraya ayarlı): açılış sahnesi oynadı → tür filtresi →
+  onay kutusuyla herkese açma → çerezsiz istekte yalnız 2 izinli hatıra, kimliksiz, noindex → çerezsiz
+  ZIP 401, sahip ZIP 200 (`application/zip`, `no-store`, 4 metin dosyası) → gizleyince public API `hidden`.
+- Henüz yok: medyalı hatırayla tarayıcıda ZIP açma (birim testte doğrulandı), gerçek Supabase Storage.
 
 ## Test sonuçları (Faz 4, 4 Aralık 2026)
 

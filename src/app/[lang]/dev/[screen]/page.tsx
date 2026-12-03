@@ -76,7 +76,17 @@ export default async function DevScreen({ params }: PageProps<"/[lang]/dev/[scre
           campaignOpen
         />
       ) : null}
-      {s === "opened" ? <OwnerOpenedView slug="MOCK-ornek-slug-000000" memories={MOCK.memories} nextCursor={null} /> : null}
+      {s === "opened" ? (
+        <OwnerOpenedView
+          slug="MOCK-ornek-slug-000000"
+          memories={MOCK.memories}
+          nextCursor={null}
+          total={MOCK.memories.length}
+          sharing={{ visibility: "private", consentCount: 1 }}
+          publicUrl={MOCK.publicUrl}
+          siteUrl="https://example.invalid"
+        />
+      ) : null}
       {s === "closed" ? (
         <div className="pt-10 text-center">
           <h1 className="font-display text-3xl text-cream">{dict.errors.closedTitle}</h1>

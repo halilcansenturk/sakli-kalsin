@@ -6,7 +6,7 @@ export type CampaignStats = { boxCount: number; songCount: number; audioDuration
 /**
  * Gerçek toplulaştırılmış sayaçlar: aktif kutular, aktif hatıralardaki şarkılar,
  * sunucuda ölçülmüş (doğrulanmış) toplam ses süresi. Kişisel veri dönmez.
- * Faz 5'te campaign_stats tablosu + reconciliation ile değiştirilecek.
+ * Her sorguda kaynak tablolardan hesaplanır, bu yüzden ayrı bir sayaç tablosu gibi kayıp/çift sayım riski yoktur.
  */
 export async function getCampaignStats(ctx: Ctx): Promise<CampaignStats> {
   const cid = await campaignId(ctx);
@@ -22,4 +22,25 @@ export async function getCampaignStats(ctx: Ctx): Promise<CampaignStats> {
     [cid],
   );
   return { boxCount: r.boxes, songCount: r.songs, audioDurationMs: r.audio_ms, updatedAt: ctx.now.toISOString() };
+}
+
+/**
+ * Ana sayfa her 30 sn'de bir sorar; aynı süreçteki istekler kısa bir süre aynı sonucu paylaşır
+ * (veritabanına ziyaretçi başına sorgu gitmez). Eşzamanlı istekler tek sorguyu bekler.
+ */
+const TTL_MS = 15_000;
+let cached: { at: number; value: Promise<CampaignStats> } | null = null;
+
+export function getCachedCampaignStats(ctx: Ctx, nowMs = Date.now()): Promise<CampaignStats> {
+  if (cached && nowMs - cached.at < TTL_MS) return cached.value;
+  const value = getCampaignStats(ctx);
+  cached = { at: nowMs, value };
+  value.catch(() => {
+    if (cached?.value === value) cached = null; // hata önbelleğe alınmaz
+  });
+  return value;
+}
+
+export function __resetStatsCache() {
+  cached = null;
 }

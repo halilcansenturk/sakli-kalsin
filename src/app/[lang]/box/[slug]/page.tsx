@@ -12,6 +12,7 @@ import { getOwnerEmail } from "@/lib/server/email";
 import { LostAccessActions } from "@/components/email/EmailViews";
 import { ownerCookie, readCookie } from "@/lib/server/http";
 import { headers } from "next/headers";
+import { getOwnerSharing } from "@/lib/server/public-box";
 
 /**
  * Kutu sahibi paneli. TARİH KİLİDİ sunucuda: açılıştan önce bu sayfanın HTML'ine,
@@ -65,7 +66,8 @@ async function OwnerContent({
   const h = await headers();
   const proto = h.get("x-forwarded-proto") ?? "http";
   const origin = process.env.NEXT_PUBLIC_SITE_URL ?? `${proto}://${h.get("host")}`;
-  const publicUrl = `${origin.replace(/\/$/, "")}/h/${slug}`;
+  const siteUrl = origin.replace(/\/$/, "");
+  const publicUrl = `${siteUrl}/h/${slug}`;
 
   if (view.state === "locked") {
     return (
@@ -81,5 +83,17 @@ async function OwnerContent({
       />
     );
   }
-  return <OwnerOpenedView slug={slug} memories={view.memories} nextCursor={view.nextCursor} email={email} />;
+  const sharing = await getOwnerSharing(ctx, slug, await readCookie(ownerCookie(slug)));
+  return (
+    <OwnerOpenedView
+      slug={slug}
+      memories={view.memories}
+      nextCursor={view.nextCursor}
+      total={view.counts.total}
+      email={email}
+      sharing={sharing}
+      publicUrl={publicUrl}
+      siteUrl={siteUrl}
+    />
+  );
 }
