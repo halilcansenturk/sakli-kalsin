@@ -10,12 +10,14 @@
 | Faz | Durum |
 |---|---|
 | 1 — Proje temeli ve görsel tasarım | ✅ Tamamlandı (Tropic Fresh fontu bekleniyor) |
-| 2 — Kutu oluşturma, veritabanı, sahip erişimi | ⏳ Sırada |
+| 2 — Kutu oluşturma, veritabanı, sahip erişimi | ✅ Tamamlandı (yerel; Supabase bağlantısı bekleniyor) |
 | 3–7 | Bekliyor |
 
-**Henüz çalışmayanlar (bilerek):** Kutu kaydı, hatıra gönderimi, istatistikler, e-posta, reklam.
-Form gönderimleri açıkça işaretlenmiş "Geliştirme modu" mesajı gösterir; hiçbir veri gönderilmez.
-`/api/stats` veritabanı bağlanana kadar `503 stats_unavailable` döner; arayüz sayı uydurmaz.
+**Çalışanlar:** kutu oluşturma (iki bağlantı), public hatıra sayfası, yazı + şarkı bağlantısı gönderimi,
+gizli düzenleme bağlantısı ve 5 düzenleme hakkı, sahip paneli (açılışa kadar yalnız sayılar), kabulü
+kapatma, kutu/hatıra silme, gerçek istatistikler.
+**Henüz yok (bilerek):** ses/fotoğraf/şarkı arama (Faz 3), e-posta doğrulama ve gönderimi (Faz 4 —
+e-posta şimdilik yalnız doğrulanmamış olarak saklanır), rate limit / bot koruması (Faz 6), reklam.
 
 ## Teknoloji
 
@@ -32,6 +34,19 @@ cp .env.example .env.local
 npm run dev        # http://localhost:3000
 ```
 
+`DATABASE_URL` boşsa geliştirme sunucusu `.data/pglite` altında gömülü Postgres (PGlite) kullanır ve
+migration'ları otomatik uygular; sırlar boşsa `.data/dev-secrets.json` içinde üretilir. `.data/` Git'e girmez.
+Production'da `DATABASE_URL` ve üç sır zorunludur; eksikse sunucu açılmaz.
+
+### Supabase'e bağlanma
+
+1. Supabase projesi oluştur (bölge: Frankfurt `eu-central-1` önerilir).
+2. Project Settings → Database → Connection string → **Transaction pooler** (port 6543) adresini
+   `.env.local` içindeki `DATABASE_URL`'e yaz.
+3. Sırları üret ve `.env.local`'e yaz:
+   `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"` (her biri için ayrı).
+4. `npm run db:migrate` — `supabase/migrations/*.sql` dosyalarını uygular (tekrar çalıştırmak güvenli).
+
 Windows'ta Next telemetrisi `AppData` altına yazamıyorsa `NEXT_TELEMETRY_DISABLED=1` ortam değişkenini
 ayarlayın (`.env.example` içinde de var; `next build` öncesinde kabukta tanımlı olması gerekir).
 
@@ -45,6 +60,7 @@ ayarlayın (`.env.example` içinde de var; `next build` öncesinde kabukta tanı
 | `npm test` | Vitest birim testleri |
 | `npm run check` | lint + typecheck + test |
 | `npm run build` | Production build |
+| `npm run db:migrate` | `DATABASE_URL` veritabanına migration uygular |
 
 ## Mimari notlar
 
@@ -58,7 +74,19 @@ ayarlayın (`.env.example` içinde de var; `next build` öncesinde kabukta tanı
   Test için `CAMPAIGN_KEY=dev-test` + `DEV_CAMPAIGN_UNLOCK_AT`; production'da reddedilir.
   URL ile tarih değiştirme yoktur.
 - **Geri sayım:** `/api/time` ile sunucu saat farkı hesaplanır; cihaz saati değiştirmek etkilemez.
-  Sıfırda sunucu yeniden doğrulanır. Asıl kilit Faz 2'de her özel okuma yolunda sunucuda uygulanacak.
+  Sıfırda sunucu yeniden doğrulanır.
+- **Tarih kilidi (sunucu):** Sahip içeriği yalnız `now >= unlockAt` iken döner; öncesinde yalnız sayılar.
+  Gönderim/düzenleme/yeni kutu `submissionsCloseAt` sonrası `410` ile reddedilir. Zaman tek noktadan
+  (`Ctx.now`) gelir; testler sahte zamanla çalışır.
+- **Veritabanı:** `supabase/migrations/0001_core.sql` — RLS tüm tablolarda açık ve politika yok;
+  erişim yalnız sunucu bağlantısıyla. `anon`/`authenticated` rolleri yetkisizdir.
+- **Gizli bağlantılar:** Sahip (`/access/<slug>#<token>`) ve düzenleme (`/edit/<slug>#<token>`) token'ları
+  URL fragment'ındadır (sunucu loglarına ve Referer'a girmez); POST ile HttpOnly oturum çerezine
+  çevrilip adresten silinir. Veritabanında yalnız HMAC-SHA256 özeti tutulur.
+- **Mutasyonlar:** Origin kontrolü (CSRF), JSON zorunluluğu, `Idempotency-Key` (15 dk, şifreli sonuç),
+  `Cache-Control: private, no-store`, `X-Robots-Tag: noindex`.
+- **5 hak:** `version` ile iyimser kilit + `edit_count < 5` koşullu güncelleme. Değişiklik yoksa, hata
+  varsa veya aynı istek tekrarlanırsa hak harcanmaz. Ziyaretçi başına tek hatıra `unique(box_id, visitor_id)`.
 - **Tasarım tokenları:** `src/app/globals.css` (`--sk-*`, Tailwind'de `bg-night`, `text-accent` vb.).
 - **Font:** Başlık fontu tercihi Tropic Fresh; lisanslı WOFF2 + Türkçe glif kontrolü sağlanana kadar
   **Fraunces (OFL)** yedek olarak kullanılıyor. Dosya gelince `next/font/local` ile `--font-tropic`
@@ -68,6 +96,14 @@ ayarlayın (`.env.example` içinde de var; `next build` öncesinde kabukta tanı
 
 `/dev/index` — kutu oluşturuldu, hatıra bırakma, gönderildi, sahip paneli, kapalı kutu ekranları.
 Tüm veriler **MOCK** etiketli örnektir; production build'de bu sayfalar 404 döner.
+
+## Test sonuçları (Faz 2, 3 Aralık 2026)
+
+- `lint` ✅ · `typecheck` ✅ · `test` ✅ 47/47 (20 veritabanı entegrasyon testi, bellek içi PGlite) · `build` ✅
+- Tarayıcı (yerel PGlite): kutu oluştur → public sayfa → hatıra bırak → yenilemede "zaten bıraktın" →
+  düzenle (değişiklik yokken hak harcanmadı; değişiklikle 5→4) → sahip paneli yalnız sayıları gösteriyor,
+  içerik sızmıyor; 320 px'te taşma yok.
+- Henüz yok: gerçek Supabase'e karşı test, iki ayrı tarayıcıyla eşzamanlılık, Playwright e2e.
 
 ## Test sonuçları (Faz 1, 3 Aralık 2026)
 

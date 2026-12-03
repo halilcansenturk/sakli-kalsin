@@ -4,26 +4,32 @@ import { useRef, useState, type FormEvent } from "react";
 import { useI18n } from "@/lib/i18n/client";
 import { validateCreateBox, type CreateBoxErrorCode } from "@/lib/validation/create-box";
 import { useDraft } from "@/lib/use-draft";
+import { api, apiMessage, newIdemKey } from "@/lib/api-client";
 import { TextField } from "@/components/ui/Field";
+import { CreatedView } from "@/components/box/Views";
 
 type Errors = Partial<Record<"displayName" | "email", CreateBoxErrorCode>>;
 
 /**
- * Kutu oluşturma formu. Faz 1: istemci doğrulaması (sunucuda da aynı şema
- * kullanılacak). Kayıt API'si Faz 2'de bağlanana kadar gönderim açıkça
- * işaretlenmiş geliştirme bildirimi gösterir ve hiçbir veri göndermez.
+ * Kutu oluşturma formu. İstemci doğrulaması kullanıcıya hızlı geri bildirim içindir;
+ * aynı şema sunucuda yeniden uygulanır. Ağ tekrarında çift kutu oluşmasın diye
+ * her deneme bir Idempotency-Key taşır.
  */
 export function CreateBoxForm() {
-  const { dict } = useI18n();
-  const [draft, setDraft] = useDraft("sk:create", { displayName: "", email: "" });
+  const { dict, locale } = useI18n();
+  const [draft, setDraft, clearDraft] = useDraft("sk:create", { displayName: "", email: "" });
   const [errors, setErrors] = useState<Errors>({});
-  const [notice, setNotice] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [created, setCreated] = useState<{ slug: string; ownerToken: string } | null>(null);
+  const idemKey = useRef<string | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
 
-  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setNotice(null);
+    if (busy) return;
+    setFailure(null);
     const result = validateCreateBox(draft);
     if (!result.ok) {
       setErrors(result.errors);
@@ -31,13 +37,41 @@ export function CreateBoxForm() {
       return;
     }
     setErrors({});
-    setNotice(dict.create.devNotice);
+    setBusy(true);
+    idemKey.current ??= newIdemKey();
+    const r = await api<{ slug: string; ownerToken: string }>(
+      "POST",
+      "/api/boxes",
+      { displayName: draft.displayName, email: draft.email, locale },
+      idemKey.current,
+    );
+    setBusy(false);
+    if (r.ok) {
+      clearDraft();
+      idemKey.current = null;
+      setCreated(r.data);
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    if (r.code === "invalid_input" && r.fields) setErrors(r.fields as Errors);
+    else setFailure(apiMessage(dict.api, r.code));
   };
+
+  if (created) {
+    const origin = window.location.origin;
+    return (
+      <CreatedView
+        slug={created.slug}
+        publicUrl={`${origin}/h/${created.slug}`}
+        secretUrl={`${origin}/access/${created.slug}#${created.ownerToken}`}
+      />
+    );
+  }
 
   const nameLength = [...draft.displayName.trim()].length;
 
   return (
-    <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
+    <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5" aria-busy={busy}>
       <TextField
         ref={nameRef}
         id="displayName"
@@ -79,12 +113,13 @@ export function CreateBoxForm() {
       <p className="text-xs leading-relaxed text-muted">{dict.create.legal}</p>
       <button
         type="submit"
-        className="min-h-14 rounded-2xl bg-accent px-6 text-lg font-semibold text-night transition-transform hover:-translate-y-0.5 active:translate-y-0"
+        disabled={busy}
+        className="min-h-14 rounded-2xl bg-accent px-6 text-lg font-semibold text-night transition-transform enabled:hover:-translate-y-0.5 disabled:opacity-70"
       >
-        {dict.create.submit}
+        {busy ? dict.create.submitting : dict.create.submit}
       </button>
-      <p role="status" aria-live="polite" className={notice ? "rounded-2xl border border-accent/50 bg-accent/10 px-4 py-3 text-sm text-cream" : "sr-only"}>
-        {notice ?? ""}
+      <p role="alert" className={failure ? "rounded-2xl border border-error/60 bg-error/10 px-4 py-3 text-sm text-cream" : "sr-only"}>
+        {failure ?? ""}
       </p>
     </form>
   );

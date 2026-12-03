@@ -12,8 +12,16 @@ const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
 ];
 
+/** Özel sayfalar: önbelleğe girmez, indekslenmez, referrer sızdırmaz. */
+const privateHeaders = [
+  { key: "Cache-Control", value: "private, no-store" },
+  { key: "X-Robots-Tag", value: "noindex, nofollow" },
+  { key: "Referrer-Policy", value: "no-referrer" },
+];
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  serverExternalPackages: ["@electric-sql/pglite", "postgres"],
   partialPrefetching: true,
   poweredByHeader: false,
   turbopack: {
@@ -25,7 +33,13 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      ...["/box/:path*", "/access/:path*", "/edit/:path*", "/h/:path*", "/dev/:path*"].map((source) => ({
+        source,
+        headers: privateHeaders,
+      })),
+    ];
   },
 };
 

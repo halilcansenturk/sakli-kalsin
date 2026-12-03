@@ -5,13 +5,13 @@ import { getDictionary } from "@/lib/i18n";
 import { defaultLocale, isLocale } from "@/lib/i18n/config";
 import { resolveCampaign } from "@/lib/campaign";
 import { PageShell } from "@/components/ui/PageShell";
-import { CreatedView, OwnerPendingView, PublicBoxView, SubmittedView } from "@/components/box/Views";
+import { CreatedView, OwnerOpenedView, OwnerPendingView, SubmittedView } from "@/components/box/Views";
 
 /**
  * Faz 1 ekran önizlemeleri. SADECE geliştirme ortamında vardır; production'da 404.
  * Buradaki tüm veriler açıkça işaretlenmiş MOCK verilerdir.
  */
-const SCREENS = ["index", "created", "public", "submitted", "owner", "closed"] as const;
+const SCREENS = ["index", "created", "submitted", "owner", "opened", "closed"] as const;
 type Screen = (typeof SCREENS)[number];
 
 export async function generateStaticParams() {
@@ -19,11 +19,14 @@ export async function generateStaticParams() {
 }
 
 const MOCK = {
-  ownerName: "Deniz",
   publicUrl: "http://localhost:3000/h/MOCK-ornek-slug",
   secretUrl: "http://localhost:3000/access/MOCK-ornek-slug#MOCK-gizli-token-gercek-degil",
   editUrl: "http://localhost:3000/edit/MOCK-ornek-slug#MOCK-duzenleme-token-gercek-degil",
-  counts: { total: 7, message: 5, song: 4, audio: 2, photo: 3 },
+  counts: { total: 7, message: 5, song: 4, audio: 0, photo: 0 },
+  memories: [
+    { id: "00000000-0000-4000-8000-000000000001", senderName: "MOCK Ece", message: "MOCK — Belki sana hiç söylemedim ama iyi ki tanışmışız.", songUrl: null, publicConsent: true, createdAt: "2026-12-10T18:30:00.000Z" },
+    { id: "00000000-0000-4000-8000-000000000002", senderName: null, message: null, songUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", publicConsent: false, createdAt: "2026-12-12T09:05:00.000Z" },
+  ],
 };
 
 export default async function DevScreen({ params }: PageProps<"/[lang]/dev/[screen]">) {
@@ -60,14 +63,20 @@ export default async function DevScreen({ params }: PageProps<"/[lang]/dev/[scre
           </ul>
         </div>
       ) : null}
-      {s === "created" ? <CreatedView publicUrl={MOCK.publicUrl} secretUrl={MOCK.secretUrl} /> : null}
-      {s === "public" ? (
-        <PublicBoxView ownerName={MOCK.ownerName} unlockAt={campaign.unlockAt} timeZone={campaign.timeZone} />
-      ) : null}
-      {s === "submitted" ? <SubmittedView editUrl={MOCK.editUrl} remaining={5} /> : null}
+      {s === "created" ? <CreatedView slug="MOCK-ornek-slug-000000" publicUrl={MOCK.publicUrl} secretUrl={MOCK.secretUrl} /> : null}
+      {s === "submitted" ? <SubmittedView slug="MOCK-ornek-slug-000000" editUrl={MOCK.editUrl} remaining={5} /> : null}
       {s === "owner" ? (
-        <OwnerPendingView counts={MOCK.counts} publicUrl={MOCK.publicUrl} unlockAt={campaign.unlockAt} timeZone={campaign.timeZone} />
+        <OwnerPendingView
+          slug="MOCK-ornek-slug-000000"
+          counts={MOCK.counts}
+          publicUrl={MOCK.publicUrl}
+          unlockAt={campaign.unlockAt}
+          timeZone={campaign.timeZone}
+          accepting
+          campaignOpen
+        />
       ) : null}
+      {s === "opened" ? <OwnerOpenedView slug="MOCK-ornek-slug-000000" memories={MOCK.memories} nextCursor={null} /> : null}
       {s === "closed" ? (
         <div className="pt-10 text-center">
           <h1 className="font-display text-3xl text-cream">{dict.errors.closedTitle}</h1>

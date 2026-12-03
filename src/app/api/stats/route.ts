@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
+import { requestContext } from "@/lib/server/context";
+import { getCampaignStats } from "@/lib/server/stats";
 
-/**
- * Toplulaştırılmış canlı istatistikler (Bölüm 10.1).
- * Veritabanı Faz 2'de bağlanana kadar dürüstçe "kullanılamıyor" döner;
- * hiçbir koşulda tahmini veya örnek sayı üretilmez.
- */
+/** Toplulaştırılmış gerçek sayaçlar (Bölüm 10.1). Kişisel veri yok; kısa CDN önbelleği. */
 export async function GET() {
-  return NextResponse.json(
-    { error: "stats_unavailable" },
-    { status: 503, headers: { "Cache-Control": "no-store" } },
-  );
+  try {
+    const stats = await getCampaignStats(await requestContext());
+    return NextResponse.json(stats, { headers: { "Cache-Control": "public, max-age=0, s-maxage=30, stale-while-revalidate=60" } });
+  } catch {
+    return NextResponse.json({ error: "stats_unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
 }

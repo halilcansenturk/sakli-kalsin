@@ -724,11 +724,11 @@ Native mobil uygulama, ücretli sistem, sosyal ağ/takip/sohbet, herkesin hatır
 - [x] Bu fazda kullanılan demo veriler açıkça mock olmalı ve production'da bulunmamalı.
 
 ### Faz 2 — Kutu oluşturma, veritabanı, sahip erişimi
-- [ ] Supabase migration, RLS, env bağlantısı, test DB.
-- [ ] Public slug + gizli token + owner session.
-- [ ] E-posta boşken kutu oluşturma ve iki link ile erişim.
-- [ ] Public hatıra sayfası, owner paneli, güvenli tarih kilidi ve sayım endpoint'i.
-- [ ] Birleşik hatıra şeması, yazı gönderimi, ziyaretçi kimliği, gizli düzenleme oturumu, 5 hak atomik kontrolü ve silme; yetki/tarih testleri.
+- [x] Supabase migration, RLS, env bağlantısı, test DB.
+- [x] Public slug + gizli token + owner session.
+- [x] E-posta boşken kutu oluşturma ve iki link ile erişim.
+- [x] Public hatıra sayfası, owner paneli, güvenli tarih kilidi ve sayım endpoint'i.
+- [x] Birleşik hatıra şeması, yazı gönderimi, ziyaretçi kimliği, gizli düzenleme oturumu, 5 hak atomik kontrolü ve silme; yetki/tarih testleri.
 
 ### Faz 3 — Şarkı ve özel medya
 - [ ] Şarkı URL doğrulama + gerçek katalog araması, isteğe bağlı not, açılış sonrası dış link.
