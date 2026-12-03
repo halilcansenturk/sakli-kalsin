@@ -1,0 +1,158 @@
+import type { Dictionary } from "./tr";
+
+const en: Dictionary = {
+  meta: {
+    title: "Saklı Kalsın — Open it when the time comes.",
+    description:
+      "Let your loved ones leave you a song, a letter, a photo or a voice note. Open your memories on 1 January 2027. Free, no sign-up.",
+  },
+  common: {
+    skipToContent: "Skip to content",
+    language: "Language",
+    languageNames: { tr: "Türkçe", en: "English" },
+    home: "Home",
+    loading: "Loading…",
+    copy: "Copy",
+    copied: "Copied",
+    copyFailed: "Couldn't copy. You can select the link and copy it manually.",
+    anonymous: "Anonymous",
+    tsiNote: "Turkey time (TRT)",
+  },
+  countdown: {
+    label: "Time until opening",
+    days: "days",
+    hours: "hours",
+    minutes: "minutes",
+    seconds: "seconds",
+    unlockAt: "Opens: {date}",
+    verifying: "Verifying the opening…",
+    clockUnavailable: "Couldn't reach the server clock; the countdown uses your device time. The lock is always enforced on the server.",
+  },
+  home: {
+    tagline: "Open it when the time comes.",
+    campaign: "Before 2026 ends, leave me something of yours.",
+    description:
+      "Let your loved ones leave you a song, a letter, a photo or a voice note. Open your memories on 1 January 2027.",
+    cta: "Create my memory box",
+    free: "Free. No sign-up.",
+    typesTitle: "What can be left in your box?",
+    howTitle: "How does it work?",
+    how: [
+      { title: "Create", body: "Just type a name. A nickname works too." },
+      { title: "Share", body: "Share your link on X, WhatsApp or anywhere you like." },
+      { title: "Open on 1 January", body: "Your box opens the moment the new year begins." },
+    ],
+    statsTitle: "So far",
+    closedTitle: "The 2026 boxes are closed.",
+    closedBody: "Creating new memory boxes has ended. Box owners can reach their memories with their secret link.",
+  },
+  types: {
+    song: { title: "Song", body: "A song that goes with it. Via a Spotify or YouTube link." },
+    message: { title: "Written memory", body: "A few sentences you never said, a small letter." },
+    audio: { title: "Voice note", body: "Up to 60 seconds of your voice, to hear again years later." },
+    photo: { title: "Photo", body: "A moment together, kept like a polaroid." },
+  },
+  stats: {
+    boxes: "boxes created",
+    songs: "songs gifted",
+    audioMinutes: "minutes of voice notes",
+    unavailable: "Statistics are unavailable right now.",
+    updatedAt: "Last updated: {time}",
+  },
+  create: {
+    title: "Create your memory box",
+    intro: "Your box opens on 1 January 2027, 00:00 (Turkey time). Until then, no one can see what's inside — not even you.",
+    nameLabel: "Your name",
+    nameHint: "Your friends will see this name on your box. A nickname is fine.",
+    namePlaceholder: "e.g. Deniz",
+    emailLabel: "Your email (optional)",
+    emailHint:
+      "We'll send you one email when your memory box opens. Your email won't be shared with your friends. You can leave it empty.",
+    unlockLabel: "Opening date",
+    unlockValue: "1 January 2027, 00:00 (Turkey time) — fixed",
+    submit: "Create my box",
+    submitting: "Creating…",
+    legal: "By creating a box you accept the terms of use and privacy notice. We don't send marketing emails.",
+    errors: {
+      nameRequired: "Please enter a name.",
+      nameTooLong: "The name can be at most 40 characters.",
+      emailInvalid: "This email address doesn't look valid. You can leave it empty.",
+    },
+    devNotice:
+      "Development mode: form validation works, but saving boxes isn't connected yet (Phase 2). Nothing was sent or stored.",
+    closed: "Creating new boxes has ended.",
+  },
+  created: {
+    title: "Your memory box is ready!",
+    publicLinkTitle: "Your share link",
+    publicLinkBody: "Share this link; your friends can leave memories without an account.",
+    shareX: "Share on X",
+    shareNative: "Share",
+    secretTitle: "Your secret access link",
+    secretWarning:
+      "This link belongs only to you. If you didn't add an email, you may not be able to get back into your box if you lose it.",
+    secretNeverShare: "Never share this link; it is never added to the X post.",
+    goToBox: "Go to my box",
+  },
+  publicBox: {
+    title: "{owner} memory box",
+    invite:
+      "Leave me something of yours. A song, a letter, a voice note or a photo. I'll find out what you left on 1 January 2027.",
+    senderLabel: "Your name (optional)",
+    senderHint: "If you leave it empty, your memory appears as anonymous.",
+    messageLabel: "Written memory",
+    songLabel: "Song link",
+    songHint: "A Spotify track or YouTube video link.",
+    audioLabel: "Voice note",
+    photoLabel: "Photo",
+    consentLabel: "The box owner may share this memory publicly if they wish",
+    consentHint: "Optional. Without it your memory is still sent and stays private.",
+    privacyNote:
+      "Your memory stays hidden until 1 January 2027, even from the box owner. After that only they can see it; with your permission they may make it public.",
+    submit: "Leave my memory",
+    atLeastOne: "Fill in at least one field.",
+    phase3: "Voice notes, photos and song search are connected in Phase 3.",
+    report: "Report inappropriate content",
+  },
+  submitted: {
+    title: "You left them a memory from 2026. 🤎",
+    body: "Your memory opens on 1 January 2027.",
+    editTitle: "Your secret edit link",
+    editBody: "You can edit your memory 5 times until submissions close. Keep this link; it can't be recovered if lost.",
+    remaining: "Edits left: {count}",
+    cta: "Create your own memory box",
+  },
+  owner: {
+    waitingTitle: "Your memories are waiting for you.",
+    count: "There are {count} memories in your box",
+    byType: "By type",
+    shareAgain: "Share your link again",
+    openedTitle: "What 2026 left you...",
+    empty: "Your box looks empty. Maybe next year?",
+  },
+  errors: {
+    notFoundTitle: "This page couldn't be found.",
+    notFoundBody: "The link may be wrong, or the box may have been deleted or never existed.",
+    genericTitle: "Something went wrong.",
+    genericBody: "Please try again in a moment.",
+    retry: "Try again",
+    closedTitle: "This box isn't accepting memories.",
+    closedBody: "The owner may have closed submissions, or the campaign may have ended.",
+  },
+  share: {
+    ownerText: [
+      "Before 2026 ends, leave me something of yours.",
+      "",
+      "A song, a photo, a little letter or your voice…",
+      "I won't find out what you left until 1 January 2027.",
+      "",
+      "I'll open it when the time comes. 🤎",
+    ].join("\n"),
+  },
+  dev: {
+    banner: "MOCK — Development preview. The data on this screen is sample data, not real, and this page doesn't exist in production.",
+    title: "Screen previews (Phase 1)",
+  },
+};
+
+export default en;
