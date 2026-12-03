@@ -5,6 +5,8 @@ import { AppError } from "@/lib/server/errors";
 import { parseIdemHeader } from "@/lib/server/idempotency";
 import { deleteOwnMemory, editMemory, getSenderView, withdrawConsent } from "@/lib/server/memories";
 import { assertSameOrigin, handle, json, readCookie, readJson, senderCookie } from "@/lib/server/http";
+import { guard } from "@/lib/server/guard";
+import { LIMITS } from "@/lib/server/rate-limit";
 
 /** GET /api/sender/memory?slug=… — yalnız kendi hatırası ve kalan hak (kapanışa kadar). */
 export async function GET(req: NextRequest) {
@@ -22,6 +24,7 @@ export async function PATCH(req: NextRequest) {
     const body = await readJson(req);
     const slug = typeof body.slug === "string" ? body.slug : "";
     const ctx = await requestContext();
+    await guard(ctx, req, { limits: [[LIMITS.edit]] });
     const token = await readCookie(senderCookie(slug));
     if (body.action === "withdraw_consent") {
       await withdrawConsent(ctx, slug, token);

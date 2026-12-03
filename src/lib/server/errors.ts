@@ -15,6 +15,12 @@ export type ErrorCode =
   | "payload_too_large"
   | "too_many_requests"
   | "search_unavailable"
+  | "human_required"
+  | "bot_unavailable"
+  | "box_full"
+  | "forbidden"
+  | "reauth_required"
+  | "paused"
   | "internal";
 
 const STATUS: Record<ErrorCode, number> = {
@@ -33,6 +39,12 @@ const STATUS: Record<ErrorCode, number> = {
   payload_too_large: 413,
   too_many_requests: 429,
   search_unavailable: 503,
+  human_required: 403,
+  bot_unavailable: 503,
+  box_full: 409,
+  forbidden: 403,
+  reauth_required: 403,
+  paused: 503,
   internal: 500,
 };
 

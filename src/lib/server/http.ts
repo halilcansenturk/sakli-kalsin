@@ -1,6 +1,7 @@
 import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
+import { unstable_rethrow } from "next/navigation";
 import { AppError } from "./errors";
 
 export const NO_STORE = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" };
@@ -15,6 +16,13 @@ export function cookieName(base: string): string {
 export const ownerCookie = (slug: string) => cookieName(`sk_o_${slug}`);
 export const senderCookie = (slug: string) => cookieName(`sk_e_${slug}`);
 export const visitorCookie = () => cookieName("sk_v");
+export const humanCookie = () => cookieName("sk_h");
+export const adminCookie = () => cookieName("sk_adm");
+
+/** Yönetici oturumu: SameSite=Strict (başka siteden gelen hiçbir istekte gönderilmez). */
+export function setAdminCookie(res: NextResponse, value: string, expires: Date) {
+  res.cookies.set(adminCookie(), value, { httpOnly: true, secure: isProd(), sameSite: "strict", path: "/", expires });
+}
 
 export async function readCookie(name: string): Promise<string | undefined> {
   return (await cookies()).get(name)?.value;
@@ -54,7 +62,15 @@ export function assertSameOrigin(req: NextRequest, requireJson = true) {
 }
 
 export async function readJson(req: NextRequest, maxBytes = 16 * 1024): Promise<Record<string, unknown>> {
-  const text = await req.text();
+  const buf = await req.arrayBuffer();
+  if (buf.byteLength > maxBytes * 4) throw new AppError("invalid_input", { body: "too_large" });
+  let text: string;
+  try {
+    // Bozuk kodlanmış (UTF-8 olmayan) gövde sessizce "�" ile kaydedilmez, reddedilir.
+    text = new TextDecoder("utf-8", { fatal: true }).decode(buf);
+  } catch {
+    throw new AppError("invalid_input", { body: "invalid_encoding" });
+  }
   if (text.length > maxBytes) throw new AppError("invalid_input", { body: "too_large" });
   try {
     const v = JSON.parse(text || "{}");
@@ -70,6 +86,8 @@ export async function handle(fn: () => Promise<NextResponse>): Promise<NextRespo
   try {
     return await fn();
   } catch (e) {
+    // Next'in iç sinyalleri (prerender ertelemesi, yönlendirme vb.) hata değildir; geri fırlatılır.
+    unstable_rethrow(e);
     if (e instanceof AppError) {
       return json({ error: e.code, ...(e.details ? { fields: e.details } : {}) }, e.status);
     }

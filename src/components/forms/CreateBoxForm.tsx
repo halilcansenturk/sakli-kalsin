@@ -4,7 +4,8 @@ import { useRef, useState, type FormEvent } from "react";
 import { useI18n } from "@/lib/i18n/client";
 import { validateCreateBox, type CreateBoxErrorCode } from "@/lib/validation/create-box";
 import { useDraft } from "@/lib/use-draft";
-import { api, apiMessage, newIdemKey } from "@/lib/api-client";
+import { apiMessage, newIdemKey } from "@/lib/api-client";
+import { apiHuman } from "@/lib/human";
 import { TextField } from "@/components/ui/Field";
 import { CreatedView } from "@/components/box/Views";
 
@@ -39,7 +40,7 @@ export function CreateBoxForm() {
     setErrors({});
     setBusy(true);
     idemKey.current ??= newIdemKey();
-    const r = await api<{ slug: string; ownerToken: string }>(
+    const r = await apiHuman<{ slug: string; ownerToken: string }>(
       "POST",
       "/api/boxes",
       { displayName: draft.displayName, email: draft.email, locale },

@@ -4,6 +4,8 @@ import { requestContext } from "@/lib/server/context";
 import { processOutbox } from "@/lib/server/email";
 import { parseIdemHeader } from "@/lib/server/idempotency";
 import { assertSameOrigin, handle, json, ownerCookie, readJson, setSecureCookie } from "@/lib/server/http";
+import { guard } from "@/lib/server/guard";
+import { LIMITS } from "@/lib/server/rate-limit";
 
 /** POST /api/boxes — kutu oluştur. Gizli sahip tokenı yalnız bu yanıtta bir kez döner. */
 export async function POST(req: NextRequest) {
@@ -11,6 +13,7 @@ export async function POST(req: NextRequest) {
     assertSameOrigin(req);
     const body = await readJson(req);
     const ctx = await requestContext();
+    await guard(ctx, req, { human: true, limits: [[LIMITS.createBox]] });
     const created = await createBox(
       ctx,
       {

@@ -2,6 +2,8 @@ import { after, type NextRequest } from "next/server";
 import { requestContext } from "@/lib/server/context";
 import { getOwnerEmail, processOutbox, updateOwnerEmail } from "@/lib/server/email";
 import { assertSameOrigin, handle, json, ownerCookie, readCookie, readJson } from "@/lib/server/http";
+import { guard } from "@/lib/server/guard";
+import { LIMITS } from "@/lib/server/rate-limit";
 
 /** GET /api/owner/email?slug= — sahibin kendi e-posta tercihi (başka hiçbir yerde dönmez). */
 export async function GET(req: NextRequest) {
@@ -19,6 +21,7 @@ export async function PATCH(req: NextRequest) {
     const body = await readJson(req, 2048);
     const slug = typeof body.slug === "string" ? body.slug : "";
     const ctx = await requestContext();
+    await guard(ctx, req, { limits: [[LIMITS.emailChange]] });
     const email = await updateOwnerEmail(ctx, slug, await readCookie(ownerCookie(slug)), body);
     // Kuyruk kalıcıdır; bu yalnız hızlandırma. Asıl gönderim cron ile garanti edilir.
     after(() => processOutbox(ctx, 10).catch(() => {}));

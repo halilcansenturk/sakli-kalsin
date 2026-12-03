@@ -4,6 +4,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { requireOwner } from "./boxes";
 import { unlocked, type Ctx } from "./context";
 import { AppError } from "./errors";
+import { LIMITS, rateLimit } from "./rate-limit";
 
 /**
  * Ücretsiz ZIP arşivi (Bölüm 8.2).
@@ -15,14 +16,11 @@ import { AppError } from "./errors";
  * - Kutu başına aynı anda bir indirme, 10 dakikada en fazla 3.
  */
 
-const WINDOW_MS = 10 * 60_000;
-const MAX_PER_WINDOW = 3;
+// Eşzamanlılık süreç içidir (akış bu süreçte yaşar); pencere sınırı kalıcı ve ortaktır.
 const running = new Set<string>();
-const recent = new Map<string, number[]>();
 
 export function __resetExportLimits() {
   running.clear();
-  recent.clear();
 }
 
 type Row = {
@@ -135,11 +133,8 @@ export async function openExport(ctx: Ctx, slug: string, sessionToken: string | 
   if (!unlocked(ctx)) throw new AppError("locked");
   if (box.status !== "active") throw new AppError("not_found");
 
-  const now = ctx.now.getTime();
-  const times = (recent.get(box.id) ?? []).filter((t) => now - t < WINDOW_MS);
-  if (running.has(box.id) || times.length >= MAX_PER_WINDOW) throw new AppError("too_many_requests");
-  times.push(now);
-  recent.set(box.id, times);
+  if (running.has(box.id)) throw new AppError("too_many_requests");
+  await rateLimit(ctx, LIMITS.exportBox, box.id);
 
   const rows = await ctx.db.query<Row>(
     `select m.sender_name, m.message, m.song_url, m.song_title, m.artist_name, m.song_note,

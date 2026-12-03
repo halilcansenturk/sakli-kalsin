@@ -13,6 +13,8 @@ import {
   setSecureCookie,
   visitorCookie,
 } from "@/lib/server/http";
+import { guard } from "@/lib/server/guard";
+import { LIMITS } from "@/lib/server/rate-limit";
 
 /** POST /api/boxes/:slug/memories — birleşik hatıra bırak (hesapsız). */
 export async function POST(req: NextRequest, rc: RouteContext<"/api/boxes/[slug]/memories">) {
@@ -21,6 +23,7 @@ export async function POST(req: NextRequest, rc: RouteContext<"/api/boxes/[slug]
     const { slug } = await rc.params;
     const body = await readJson(req);
     const ctx = await requestContext();
+    await guard(ctx, req, { human: true, limits: [[LIMITS.submitIp], [LIMITS.submitBox, slug]] });
     const r = await submitMemory(
       ctx,
       slug,

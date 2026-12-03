@@ -2,6 +2,7 @@ import "server-only";
 import { requireOwner } from "./boxes";
 import { unlocked, type Ctx } from "./context";
 import { AppError } from "./errors";
+import { hmac } from "./crypto";
 import { isValidSlug } from "./slug";
 
 /**
@@ -10,7 +11,8 @@ import { isValidSlug } from "./slug";
  * - Herkese açık görünüm yalnız: aktif + göndericisi paylaşım izni vermiş + şikâyetli
  *   (inceleme bekleyen/kaldırılmış) olmayan hatıraları döndürür.
  * - Tekrar gizlenince sayfa ve medya erişimi ANINDA kesilir (önbellek yok, her istekte kontrol).
- * - E-posta, token, ziyaretçi kimliği, düzenleme sayısı, izin bayrağı veya hatıra kimliği dönmez.
+ * - E-posta, token, ziyaretçi kimliği, düzenleme sayısı, izin bayrağı veya hatıra kimliği dönmez
+ *   (şikâyet için yalnız opak, HMAC'li `ref`).
  */
 
 /** Herkese açık görünebilecek hatıra koşulu (m = memories). */
@@ -49,7 +51,13 @@ export async function setVisibility(
   return getOwnerSharing(ctx, slug, sessionToken);
 }
 
+/** Herkese açık hatıranın opak referansı (şikâyet için); gerçek kimliği ifşa etmez. */
+export function publicRef(ctx: Ctx, memoryId: string): string {
+  return hmac(ctx.secrets.sessionSecret, `pubref:${memoryId}`).slice(0, 24);
+}
+
 export type PublicMemory = {
+  ref: string;
   senderName: string | null;
   message: string | null;
   songUrl: string | null;
@@ -76,6 +84,7 @@ export async function getPublicMemories(ctx: Ctx, slug: string, cursor?: string 
   if (!box) return { state: "hidden" };
   const offset = cursor && /^\d{1,6}$/.test(cursor) ? Number(cursor) : 0;
   const rows = await ctx.db.query<{
+    id: string;
     sender_name: string | null;
     message: string | null;
     song_url: string | null;
@@ -89,7 +98,7 @@ export async function getPublicMemories(ctx: Ctx, slug: string, cursor?: string 
     photo_height: number | null;
     created_at: Date;
   }>(
-    `select m.sender_name, m.message, m.song_url, m.song_title, m.artist_name, m.song_note,
+    `select m.id, m.sender_name, m.message, m.song_url, m.song_title, m.artist_name, m.song_note,
             m.audio_asset_id, a.duration_ms as audio_duration_ms,
             m.photo_asset_id, p.width as photo_width, p.height as photo_height, m.created_at
        from memories m
@@ -105,6 +114,7 @@ export async function getPublicMemories(ctx: Ctx, slug: string, cursor?: string 
     state: "public",
     displayName: box.display_name,
     memories: page.map((r) => ({
+      ref: publicRef(ctx, r.id),
       senderName: r.sender_name,
       message: r.message,
       songUrl: r.song_url,

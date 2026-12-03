@@ -1,10 +1,44 @@
 import type { NextConfig } from "next";
 
+const isDev = process.env.NODE_ENV !== "production";
+const origin = (u?: string) => {
+  try {
+    return u ? new URL(u).origin : "";
+  } catch {
+    return "";
+  }
+};
+const TURNSTILE = "https://challenges.cloudflare.com";
+// Supabase Storage'a doğrudan (imzalı URL ile) yükleme yapılır.
+const storageOrigin = origin(process.env.SUPABASE_URL);
+
 /**
- * Temel güvenlik başlıkları. Tam CSP (AdSense/Turnstile allowlist'iyle) Faz 6'da
- * eklenecek; HSTS production'da barındırma katmanında da doğrulanmalı.
+ * İçerik Güvenliği Politikası. Nonce'suz sürüm: Partial Prerendering/Cache Components ile
+ * uyumludur (nonce her isteği dinamik yapardı). Next'in satır içi önyükleme betikleri için
+ * 'unsafe-inline' gerekir; yine de dış betikler yalnız izinli kaynaklardan yüklenebilir,
+ * sayfa başka sitelerde çerçevelenemez, eklenti/obje ve form yönlendirmesi kapalıdır.
+ * AdSense etkinleşince (Faz 6, onay sonrası) yalnız izinli sayfalar için genişletilir.
  */
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} ${TURNSTILE}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://i.ytimg.com",
+  "media-src 'self' blob:",
+  "font-src 'self'",
+  `connect-src 'self' ${TURNSTILE}${storageOrigin ? ` ${storageOrigin}` : ""}${isDev ? " ws:" : ""}`,
+  `frame-src ${TURNSTILE}`,
+  "frame-ancestors 'none'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  ...(isDev ? [] : ["upgrade-insecure-requests"]),
+].join("; ");
+
+/** Temel güvenlik başlıkları; HSTS production'da barındırma katmanında da doğrulanmalı. */
 const securityHeaders = [
+  { key: "Content-Security-Policy", value: csp },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Frame-Options", value: "DENY" },
@@ -35,7 +69,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
-      ...["/box/:path*", "/access/:path*", "/edit/:path*", "/h/:path*", "/dev/:path*"].map((source) => ({
+      ...["/box/:path*", "/access/:path*", "/edit/:path*", "/h/:path*", "/dev/:path*", "/admin", "/admin/:path*", "/api/admin/:path*"].map((source) => ({
         source,
         headers: privateHeaders,
       })),

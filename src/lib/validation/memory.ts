@@ -47,6 +47,10 @@ export function normalizeSongUrl(raw: string): { url: string; source: SongSource
 
 const cp = (v: string) => [...v].length;
 
+/** Spam kuralı: serbest metinde en fazla 2 bağlantı (şarkı bağlantısı ayrı alandır). */
+export const MAX_LINKS_IN_TEXT = 2;
+const linkCount = (v: string | null) => (v ? (v.match(/https?:\/\/|www\./gi) ?? []).length : 0);
+
 const optionalText = (max: number, tooLong: string) =>
   z
     .string()
@@ -95,6 +99,8 @@ export const memoryInputSchema = z
     publicConsent: z.boolean().optional().default(false),
   })
   .superRefine((v, ctx) => {
+    if (linkCount(v.message) > MAX_LINKS_IN_TEXT) ctx.addIssue({ code: "custom", message: "tooManyLinks", path: ["message"] });
+    if (linkCount(v.songNote) > MAX_LINKS_IN_TEXT) ctx.addIssue({ code: "custom", message: "tooManyLinks", path: ["songNote"] });
     if (!v.songUrl && (v.songTitle || v.artistName || v.songNote)) {
       ctx.addIssue({ code: "custom", message: "songUrlMissing", path: ["songUrl"] });
     }
@@ -122,6 +128,8 @@ export type MemoryErrorCode =
   | "artistTooLong"
   | "songNoteTooLong"
   | "mediaInvalid"
+  | "tooManyLinks"
+  | "boxMediaFull"
   | "atLeastOne";
 
 /**

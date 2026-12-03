@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Mic, Square, RotateCcw, Trash2, ImagePlus, Search, X, Upload } from "lucide-react";
 import { useI18n } from "@/lib/i18n/client";
 import { api, type ApiResult } from "@/lib/api-client";
+import { apiHuman } from "@/lib/human";
 
 /* ------------------------------------------------------------------ */
 /* Medya taslağı ve yükleme                                             */
@@ -27,7 +28,7 @@ type IntentResponse = {
 
 /** Dosyayı özel staging alanına yükler; hatıra gönderiminde referans olarak kullanılır. */
 export async function uploadMedia(slug: string, kind: "audio" | "photo", blob: Blob): Promise<ApiResult<MediaRefPayload>> {
-  const intent = await api<IntentResponse>("POST", "/api/uploads", { slug, kind, size: blob.size, mime: blob.type || "application/octet-stream" });
+  const intent = await apiHuman<IntentResponse>("POST", "/api/uploads", { slug, kind, size: blob.size, mime: blob.type || "application/octet-stream" });
   if (!intent.ok) return intent;
   const { url, headers } = intent.data.upload;
   // Yerel geliştirme deposu kendi uç noktamızdır; token yalnız oraya gönderilir.

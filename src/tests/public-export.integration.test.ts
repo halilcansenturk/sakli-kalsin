@@ -105,7 +105,7 @@ describe("kutuyu herkese açma", () => {
       expect(json).not.toContain(leak);
     }
     expect(Object.keys(v.memories[0]).sort()).toEqual(
-      ["artistName", "audio", "createdAt", "message", "photo", "senderName", "songNote", "songTitle", "songUrl"].sort(),
+      ["artistName", "audio", "createdAt", "message", "photo", "ref", "senderName", "songNote", "songTitle", "songUrl"].sort(),
     );
     // Silinen hatıra listeden hemen düşer.
     await deleteMemoryAsOwner(after(), b.slug, b.ownerSessionToken, plain.memoryId);

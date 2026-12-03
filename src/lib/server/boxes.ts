@@ -5,6 +5,7 @@ import { accepting, campaignId, unlocked, type Ctx } from "./context";
 import type { Queryable } from "./db";
 import { hmac, looksLikeToken, newPublicSlug, randomToken } from "./crypto";
 import { AppError } from "./errors";
+import { assertNotPaused } from "./settings";
 import { isValidSlug } from "./slug";
 import { enqueueDeletion, flushDeletions } from "./uploads";
 import { tombstoneMemory } from "./memories";
@@ -52,6 +53,7 @@ export async function createBox(
   idemKey: string | null,
 ): Promise<CreatedBox> {
   if (!accepting(ctx)) throw new AppError("campaign_closed");
+  await assertNotPaused(ctx, "creation_paused");
   const v = validateCreateBox(input);
   if (!v.ok) throw new AppError("invalid_input", v.errors as Record<string, string>);
   const locale: Locale = input.locale === "en" ? "en" : "tr";
@@ -327,17 +329,22 @@ export async function deleteBox(ctx: Ctx, slug: string, sessionToken: string | u
   if (confirmSlug !== slug) throw new AppError("invalid_input", { confirm: "mismatch" });
   const paths = await ctx.db.tx(async (q) => {
     const box = await requireOwner(ctx, slug, sessionToken, q);
-    const files = await q.query<{ p: string }>(
-      `select storage_path as p from media_assets where box_id = $1
-       union all select object_path as p from upload_intents where box_id = $1`,
-      [box.id],
-    );
-    const list = files.map((r) => r.p);
-    await enqueueDeletion(q, list);
-    await q.query("delete from boxes where id = $1", [box.id]);
-    return list;
+    return purgeBox(q, box.id);
   });
   await flushDeletions(ctx, paths);
+}
+
+/** Kutuyu ve tüm verisini siler; dosyalar silme kuyruğuna girer (transaction içinde çağrılır). */
+export async function purgeBox(q: Queryable, boxId: string): Promise<string[]> {
+  const files = await q.query<{ p: string }>(
+    `select storage_path as p from media_assets where box_id = $1
+     union all select object_path as p from upload_intents where box_id = $1`,
+    [boxId],
+  );
+  const list = files.map((r) => r.p);
+  await enqueueDeletion(q, list);
+  await q.query("delete from boxes where id = $1", [boxId]);
+  return list;
 }
 
 /** Açılıştan sonra sahibin tek hatırayı silmesi. İçerik silinir, tombstone kalır. */

@@ -186,7 +186,7 @@ Açılıştan sonra:
 - [ ] `/access/[slug]`: fragment içindeki gizli bağlantı tokenını güvenli oturuma dönüştüren erişim ekranı.
 - [ ] `/edit/[slug]`: gizli gönderici tokenı ile hatırayı güvenli düzenleme oturumuna dönüştür; kalan haklar ve tarih kontrolü.
 - [ ] `/h/[slug]/memories`: yalnızca açılıştan sonra, sahibi açmışsa ve gönderici paylaşım izni vermişse herkese açık salt okunur içerik.
-- [ ] `/admin`: yönetici giriş ve kapsamlı panel (Bölüm 11.1).
+- [x] `/admin`: yönetici giriş ve kapsamlı panel (Bölüm 11.1).
 - [ ] `/recover`: doğrulanmış e-posta ile erişim kurtarma. Yanıtlar kutu/e-posta varlığını dışarıya sızdırmamalı.
 - [ ] `/verify-email`: kısa ömürlü tek kullanımlık doğrulama akışı.
 - [ ] `/privacy`, `/terms`, `/community-guidelines`, `/contact`: gerçek veri işleme ve destek süreçlerini açıklayan sayfalar.
@@ -752,10 +752,10 @@ Native mobil uygulama, ücretli sistem, sosyal ağ/takip/sohbet, herkesin hatır
 
 ### Faz 6 — Paylaşım, güvenlik, yönetici ve reklam
 - [ ] X paylaşım metni, OG görseli, native share/kopyalama.
-- [ ] Rate limit, bot koruması, içerik kuralları, şikâyet ve moderasyon süreci.
+- [ ] Rate limit, bot koruması, içerik kuralları, şikâyet ve moderasyon süreci. (6a: kalıcı rate limit, Turnstile, kutu başı sınırlar, link kuralı, herkese açık şikâyet, CSP ✅; 6b: otomatik risk işaretleme (telefon/e-posta/IBAN/tehdit) + moderasyon kuyruğu ✅; küfür listesi ürün sahibi onayıyla genişletilecek.)
 - [ ] Gizlilik, şartlar, destek ve veri silme mekanizması.
 - [ ] Analytics tercihi, kota ve maliyet alarmları; kritik hatalarda kişisel veri loglama yok.
-- [ ] Kapsamlı admin paneli, MFA/RBAC/audit; moderasyon ve operasyon akışları.
+- [x] Kapsamlı admin paneli, MFA/RBAC/audit; moderasyon ve operasyon akışları. (6b: davetli hesap + scrypt + zorunlu TOTP, roller, şikâyet kuyruğu, gerekçeli içerik görüntüleme, karantina, kutu işlemleri, durdurma anahtarları, audit. Maliyet/kota paneli dış servisler bağlanınca.)
 - [ ] AdSense sadece izinli iki sayfa; feature flag, consent ve onay kontrolü. Onay bekleniyorsa reklamsız çalışır.
 - [ ] Production/preview ortam ayrımı ve domain/e-posta sağlayıcısı ayarlarının belgelenmesi.
 

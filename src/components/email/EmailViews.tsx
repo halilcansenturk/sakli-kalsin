@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CheckCircle2, MailWarning } from "lucide-react";
 import { useI18n } from "@/lib/i18n/client";
 import { api, apiMessage } from "@/lib/api-client";
+import { apiHuman } from "@/lib/human";
 import { Card } from "@/components/ui/PageShell";
 import { TextField } from "@/components/ui/Field";
 import { btnDanger, btnPrimary, btnQuiet } from "@/components/box/Views";
@@ -104,7 +105,7 @@ export function RecoverRequestView() {
     }
     setError(null);
     setBusy(true);
-    const r = await api("POST", "/api/owner/recovery", { email: email.trim() });
+    const r = await apiHuman("POST", "/api/owner/recovery", { email: email.trim() });
     setBusy(false);
     if (r.ok) setMsg({ ok: true, text: t.sent });
     else if (r.fields?.email) setError(dict.emailSettings.emailInvalid);
@@ -374,7 +375,7 @@ export function LostAccessActions({ slug }: { slug: string }) {
   const [msg, setMsg] = useState<Msg>(null);
   const send = async () => {
     setBusy(true);
-    const r = await api("POST", "/api/owner/recovery", { slug });
+    const r = await apiHuman("POST", "/api/owner/recovery", { slug });
     setBusy(false);
     setMsg(r.ok ? { ok: true, text: t.sentShort } : { ok: false, text: apiMessage(dict.api, r.code) });
   };

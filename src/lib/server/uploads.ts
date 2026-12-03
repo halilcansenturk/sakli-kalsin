@@ -5,6 +5,7 @@ import { accepting, type Ctx } from "./context";
 import type { Queryable } from "./db";
 import { hmac, looksLikeToken, randomToken } from "./crypto";
 import { AppError } from "./errors";
+import { assertNotPaused } from "./settings";
 import { AUDIO_MIMES, MEDIA_LIMITS, MediaError, PHOTO_INPUT_MIMES, processAudio, processPhoto } from "./media";
 import { isValidSlug } from "./slug";
 import type { UploadTarget } from "./storage";
@@ -49,6 +50,7 @@ export async function createUploadIntent(
     throw new AppError("invalid_input", { [kind]: /hei[cf]/.test(mime) ? "photoHeic" : "mediaType" });
   }
   if (!accepting(ctx)) throw new AppError("campaign_closed");
+  await assertNotPaused(ctx, "uploads_paused");
 
   const [box] = await ctx.db.query<{ id: string; status: string; accepting_memories: boolean }>(
     "select id, status, accepting_memories from boxes where public_slug = $1",

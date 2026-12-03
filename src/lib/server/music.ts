@@ -1,6 +1,6 @@
 import "server-only";
 import type { Ctx } from "./context";
-import { hmac } from "./crypto";
+import { LIMITS, rateLimit } from "./rate-limit";
 import { AppError } from "./errors";
 
 /**
@@ -100,12 +100,9 @@ export function createYouTubeProvider(apiKey: string, fetchImpl: typeof fetch = 
 const CACHE_TTL_MS = 60 * 60_000; // kısa: API verisi kalıcı saklanmaz
 const CACHE_MAX = 500;
 type Cached = { at: number; page: MusicPage };
-const g = globalThis as unknown as { __skMusicCache?: Map<string, Cached>; __skMusicRate?: Map<string, number[]> };
+const g = globalThis as unknown as { __skMusicCache?: Map<string, Cached> };
 const cache = (g.__skMusicCache ??= new Map());
-const rate = (g.__skMusicRate ??= new Map());
 
-const RATE_WINDOW_MS = 10 * 60_000;
-const RATE_MAX = 30;
 
 /** YouTube kotası Pasifik saatiyle gece yarısı sıfırlanır. */
 export function quotaDay(now: Date) {
@@ -145,14 +142,9 @@ export async function searchMusic(
   const hit = cache.get(key);
   if (hit && ctx.now.getTime() - hit.at < CACHE_TTL_MS) return hit.page;
 
-  // İstemci başına sınır (anahtar: sunucu sırrıyla özetlenmiş ağ adresi; ham IP saklanmaz).
-  const ck = hmac(ctx.secrets.sessionSecret, `rl:music:${clientKey}`);
+  // İstemci başına kalıcı sınır (anahtar: HMAC'li ağ adresi; ham IP saklanmaz). Önbellek isabeti sayılmaz.
+  await rateLimit(ctx, LIMITS.musicSearch, clientKey);
   const t = ctx.now.getTime();
-  const hits = (rate.get(ck) ?? []).filter((x: number) => t - x < RATE_WINDOW_MS);
-  if (hits.length >= RATE_MAX) throw new AppError("too_many_requests");
-  hits.push(t);
-  rate.set(ck, hits);
-  if (rate.size > 5000) rate.clear();
 
   // Ortak günlük kota: atomik artış; sınır aşılırsa arama durur, bağlantı yapıştırma devam eder.
   const limit = dailySearchLimit();
@@ -178,5 +170,4 @@ export async function searchMusic(
 
 export function clearMusicCache() {
   cache.clear();
-  rate.clear();
 }

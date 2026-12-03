@@ -14,7 +14,8 @@
 | 3 — Şarkı ve özel medya | ✅ Tamamlandı (gerçek YouTube anahtarıyla arama testi bekliyor) |
 | 4 — E-posta ve zamanlama | ✅ Kod tamam (Resend hesabı/alan adı ve cron kurulumu bekliyor; gerçek gönderim yapılmadı) |
 | 5 — Açılış, herkese açma, ZIP, istatistik | ✅ Tamamlandı (herkese açık sayfadan şikâyet Faz 6'ya bırakıldı) |
-| 6–7 | Bekliyor |
+| 6 — Paylaşım, güvenlik, yönetici, reklam | 🟡 6a güvenlik + 6b yönetici paneli tamam; yasal sayfalar, OG ve reklam sırada |
+| 7 | Bekliyor |
 
 **Çalışanlar:** kutu oluşturma (iki bağlantı), public hatıra sayfası, yazı + şarkı bağlantısı gönderimi,
 gizli düzenleme bağlantısı ve 5 düzenleme hakkı, sahip paneli (açılışa kadar yalnız sayılar), kabulü
@@ -24,7 +25,7 @@ encode, EXIF/GPS temizliği, ≤ 1600 px), şarkı adı/sanatçı/not, YouTube i
 Hatıra kartlarında açılış hareketleri (zarf açılır, plak kılıftan çıkar, kaset oturur, polaroid belirir)
 ve bekleme ekranında yeni kabul edilen hatıranın kutuya düşmesi (45 sn'de bir yalnız adet yoklaması).
 Açılıştan sonra kutu sahibi her hatırayı şikâyet edebilir (`POST /api/reports`; içerik kopyalanmaz).
-**Henüz yok (bilerek):** herkese açık sayfadan şikâyet (bot korumasıyla birlikte Faz 6),
+**Henüz yok (bilerek):**
 şikâyetleri inceleyen moderasyon paneli (Faz 6), rate limit / bot koruması (Faz 6), reklam.
 **Faz 4 ile eklenenler:** isteğe bağlı e-posta doğrulama, sahip panelinde e-posta/hatırlatma ayarları,
 doğrulanmış e-postayla erişim kurtarma, 1 Ocak hatırlatması (outbox + cron), tek tık abonelikten çıkma,
@@ -201,6 +202,85 @@ bir zamanlayıcı gerekir (karar ürün sahibinde). Son çalışmalar `cron_hear
 
 `/dev/index` — kutu oluşturuldu, hatıra bırakma, gönderildi, sahip paneli, kapalı kutu ekranları.
 Tüm veriler **MOCK** etiketli örnektir; production build'de bu sayfalar 404 döner.
+
+## Yönetici paneli (Faz 6b)
+
+Ziyaretçi hesabı yok; yönetici hesabı ayrı, **yalnız davetle** açılır, public kayıt yoktur.
+
+- **Giriş**: e-posta + şifre (scrypt, en az 12 karakter) → **zorunlu TOTP** (Google Authenticator vb.,
+  RFC 6238, ±30 sn tolerans, aynı kod ikinci kez kabul edilmez). 10 hatalı denemede hesap 15 dk kilitlenir;
+  IP ve e-posta başına ayrıca hız sınırı var. Oturum HttpOnly + SameSite=Strict çerez, 12 saat mutlak /
+  60 dk hareketsizlik sınırı. Değiştiren isteklerde Origin kontrolü; tüm admin yanıtları `no-store`,
+  sayfalar `noindex`; admin sayfalarında üçüncü taraf betik yok.
+- **Roller (sunucuda)**: `viewer` yalnız toplu sayılar · `moderator` şikâyet kuyruğu ve kutu işlemleri ·
+  `super_admin` işletme anahtarları, yönetici davet/rol, denetim kaydı, kutu silme.
+- **Şikâyet kuyruğu**: durum (açık/incelemede/kapalı), öncelik (tehdit = 1), üstlenme, karar ve gerekçe.
+  İçerik varsayılan **görünmez**; moderatör gerekçe yazınca görür ve bu `content_view` olarak denetime
+  yazılır. Medya da yalnız o görüntülemeden sonra 2 saat açılır. Kararlar: uygun (herkese açık görünüme
+  döner), karantina (sahipten de gizlenir, geri alınabilir), geri al, kalıcı kaldır.
+- **Otomatik işaretleme** (`lib/server/moderation.ts`): telefon numarası, e-posta adresi, IBAN ve TR/EN
+  tehdit ifadeleri hatırayı `system` şikâyetiyle kuyruğa koyar ve herkese açık görünümden düşürür; içeriği
+  silmez, kararı insan verir. Tarih/saat gibi sayı dizileri işaretlenmez.
+- **İşletme anahtarları**: kutu oluşturmayı / hatıra bırakmayı / yüklemeyi gerekçeyle anında durdurma
+  (kullanıcı "geçici olarak durduruldu" görür, 503).
+- **Kutu yönetimi**: askıya alma, hatıra kabulünü kapatma; silme yalnız süper yönetici + **yeniden TOTP**.
+  Rol değişikliği ve hesap kapatma da yeniden TOTP ister; son süper yönetici düşürülemez.
+- **Denetim kaydı**: kim, ne zaman, ne yaptı, gerekçe. Ham içerik, e-posta veya token yazılmaz.
+  Toplu içerik/kişisel veri dışa aktarımı yok; sahip/gönderici tokenları panelde hiçbir yerde okunamaz.
+
+**İlk yönetici kurulumu**: `ADMIN_BOOTSTRAP_TOKEN` (≥32 karakter) ayarlayın, `/admin/setup#t=<jeton>`
+adresini açın, e-posta + şifre girin, QR'ı/anahtarı doğrulama uygulamasına ekleyip kodu yazın. Hesap
+kurulunca jeton kalıcı olarak etkisizdir; değişkeni silin. Sonraki yöneticiler panelden davet edilir
+(72 saatlik tek kullanımlık bağlantı). **Acil erişim**: tüm süper yöneticiler erişimi kaybederse,
+veritabanında `admin_users` üzerinden bir hesabı devre dışı bırakıp yeniden bootstrap etmek gerekir
+(tablo boşken jeton yeniden çalışır) — bu işlem yalnız veritabanı yetkisi olan kişi tarafından yapılır.
+
+## Test sonuçları (Faz 6b, 4 Aralık 2026)
+
+- `lint` ✅ · `typecheck` ✅ · `test` ✅ 129/129 (14 yönetici testi eklendi) · `build` ✅
+- Testler: RFC 6238 vektörleri, scrypt, bootstrap yalnız bir kez, davet tek kullanımlık, aynı TOTP
+  kodunun reddi, kilitlenme, hareketsizlik, rol sınırları, gerekçesiz içerik görüntüleme reddi ve
+  denetim kaydı, karantina/geri alma/kaldırma, uygun kararla herkese açık görünüme dönüş, durdurma
+  anahtarları, askıya alma, yeniden TOTP'li silme, son süper yönetici koruması, risk kuralları
+  (tarih işaretlenmez), bozuk UTF-8 gövde reddi.
+- Tarayıcı (yerel, dev-test kampanyası): bootstrap bağlantısıyla ilk süper yönetici kuruldu (koda
+  göre hesaplanan TOTP) → pano gerçek sayıları gösterdi → ziyaretçi şikâyeti gerekçesiz açılmadı,
+  gerekçeyle açıldı ve `content_view` yazıldı → "uygun" kararıyla hatıra herkese açık API'ye geri döndü →
+  kutu oluşturma durdurulup yeniden açıldı → işlem geçmişinde 5 kayıt, içeriksiz → çıkış ve iki adımlı
+  giriş. Çerezsiz admin API 401, başka origin'den POST 403.
+- Tarayıcıda bulunan hata düzeltildi: geliştirme modunda (React Strict Mode) kurulum sayfası jetonu
+  ikinci efekt çalışmasında kaybediyordu.
+- Henüz yok: gerçek telefon authenticator uygulamasıyla kurulum (QR yerine anahtar/otpauth bağlantısı var).
+
+## Güvenlik (Faz 6a)
+
+- **Kalıcı hız sınırı** (`lib/server/rate-limit.ts`, `rate_limits` tablosu): tüm sunucu örnekleri arasında
+  ortak, tek atomik sorguyla sayılır. Anahtar ham IP değil, `SESSION_SECRET` ile HMAC'lenmiş kısa özettir;
+  temizlik işi 1 günden eski pencereleri siler. Sınırlar (başlangıç önerisi, onayınla değişir): kutu
+  oluşturma 10/saat, hatıra 30/saat + kutu başına 40/10 dk, yükleme 40/saat, düzenleme 60/saat, gizli
+  bağlantı değişimi 30/10 dk, kurtarma 5/saat, e-posta değişimi 10/saat, şikâyet 20/saat, şarkı arama
+  30/10 dk, ZIP kutu başına 3/10 dk. İstemci adresi Vercel'in yazdığı `x-real-ip`/`x-forwarded-for`'dan alınır.
+- **Bot koruması** (Cloudflare Turnstile, `lib/server/bot.ts`, `lib/human.ts`): tarayıcı ilk korunan
+  istekte görünmez doğrulama yapar, `POST /api/human` 30 dakikalık imzalı HttpOnly geçiş çerezi verir.
+  Kutu oluşturma, hatıra bırakma, yükleme, kurtarma ve herkese açık şikâyet bu çerezi ister. Production'da
+  anahtar yoksa bu istekler reddedilir; geliştirmede anahtar yoksa kapalıdır. Turnstile betiği yalnız
+  korunan bir işlem başlarken yüklenir.
+- **Kutu başına sınırlar**: 100 hatıra, 20 ses, 20 fotoğraf (`BOX_MAX_*` ile ayarlanır); kutu satırı
+  kilitlenerek transaction içinde sayılır. Serbest metinde en fazla 2 bağlantı (spam kuralı).
+- **Herkese açık şikâyet**: herkese açık sayfadaki her kartta "Şikâyet et". Hatıra kimliği yerine opak
+  HMAC'li `ref` kullanılır. Şikâyet açıldığı anda hatıra herkese açık sayfadan düşer (inceleme bekler),
+  kutu sahibi görmeye devam eder. Şikâyetçinin adresi saklanmaz (yalnız HMAC'li tekilleştirme anahtarı).
+- **Başlıklar**: Content-Security-Policy (nonce'suz; Cache Components ile uyumlu, dış betik yalnız
+  Turnstile), `frame-ancestors 'none'`, COOP, HSTS, Permissions-Policy (yalnız mikrofon).
+- `handle()` artık Next'in iç sinyallerini (`unstable_rethrow`) yutmuyor; build'deki sahte
+  "beklenmeyen hata" logları kalktı.
+
+## Test sonuçları (Faz 6a, 4 Aralık 2026)
+
+- `lint` ✅ · `typecheck` ✅ · `test` ✅ 115/115 (13 güvenlik testi eklendi) · `build` ✅ (uyarısız)
+- Tarayıcı/curl: herkese açık sayfadan şikâyet → hatıra sayfadan düştü, sahip panelinde duruyor;
+  CSP ihlali yok; aynı adresten 11. kutu oluşturma isteği 429.
+- Henüz yok: gerçek Turnstile anahtarıyla doğrulama (anahtar en sona bırakıldı), mobil Safari'de CSP.
 
 ## Test sonuçları (Faz 5, 4 Aralık 2026)
 

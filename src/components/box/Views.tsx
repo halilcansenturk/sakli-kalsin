@@ -10,6 +10,7 @@ import { possessive } from "@/lib/i18n/possessive";
 import { intlLocale } from "@/lib/i18n/config";
 import { useDraft } from "@/lib/use-draft";
 import { api, apiMessage, newIdemKey } from "@/lib/api-client";
+import { apiHuman } from "@/lib/human";
 import { validateMemory, type MemoryField } from "@/lib/validation/memory";
 import {
   AudioField,
@@ -400,7 +401,7 @@ export function PublicBoxView({
     }
     setPhase("sending");
     idemKey.current ??= newIdemKey();
-    const r = await api<{ editToken: string; editsRemaining: number }>(
+    const r = await apiHuman<{ editToken: string; editsRemaining: number }>(
       "POST",
       `/api/boxes/${slug}/memories`,
       { ...form, audio: up.audio, photo: up.photo },
@@ -863,7 +864,7 @@ export function OwnerOpenedView({
 }
 
 /** Açılmış hatıra kartı. `onDelete` yoksa salt okunur (herkese açık sayfa): silme/şikâyet/izin bilgisi yok. */
-type CardMemory = Omit<OwnerMemory, "id" | "publicConsent"> & { id?: string; publicConsent?: boolean };
+type CardMemory = Omit<OwnerMemory, "id" | "publicConsent"> & { id?: string; publicConsent?: boolean; ref?: string };
 
 function OpenedMemoryCard({ slug, m, when, onDelete }: { slug: string; m: CardMemory; when: string; onDelete?: () => void }) {
   const { dict } = useI18n();
@@ -953,14 +954,32 @@ function OpenedMemoryCard({ slug, m, when, onDelete }: { slug: string; m: CardMe
         </div>
       </footer>
       ) : null}
-      {reporting && m.id ? <ReportForm slug={slug} memoryId={m.id} onClose={() => setReporting(false)} /> : null}
+      {!onDelete && m.ref && !reporting ? (
+        <footer className="mt-4 flex justify-end">
+          <button
+            type="button"
+            onClick={() => setReporting(true)}
+            className="inline-flex min-h-11 items-center gap-1 rounded-xl px-3 text-xs font-semibold text-muted hover:bg-night/50 hover:text-cream"
+          >
+            <Flag className="h-4 w-4" aria-hidden />
+            {dict.owner.report.open}
+          </button>
+        </footer>
+      ) : null}
+      {reporting && (m.id || m.ref) ? (
+        <ReportForm slug={slug} target={m.id ? { memoryId: m.id } : { ref: m.ref! }} onClose={() => setReporting(false)} />
+      ) : null}
     </article>
   );
 }
 
-function ReportForm({ slug, memoryId, onClose }: { slug: string; memoryId: string; onClose: () => void }) {
+type ReportTarget = { memoryId: string } | { ref: string };
+
+function ReportForm({ slug, target, onClose }: { slug: string; target: ReportTarget; onClose: () => void }) {
   const { dict } = useI18n();
   const t = dict.owner.report;
+  const isPublic = "ref" in target;
+  const memoryId = "ref" in target ? target.ref : target.memoryId;
   const [reason, setReason] = useState<ReportReason | "">("");
   const [details, setDetails] = useState("");
   const [busy, setBusy] = useState(false);
@@ -971,9 +990,12 @@ function ReportForm({ slug, memoryId, onClose }: { slug: string; memoryId: strin
     e.preventDefault();
     if (!reason) return;
     setBusy(true);
-    const r = await api<{ created: boolean }>("POST", "/api/reports", { slug, memoryId, reason, details: details.trim() || null });
+    const payload = { slug, ...target, reason, details: details.trim() || null };
+    const r = isPublic
+      ? await apiHuman<{ created: boolean }>("POST", "/api/reports", payload)
+      : await api<{ created: boolean }>("POST", "/api/reports", payload);
     setBusy(false);
-    if (r.ok) setResult({ ok: true, text: r.data.created ? t.done : t.already });
+    if (r.ok) setResult({ ok: true, text: isPublic ? dict.publicMemories.reportDone : r.data.created ? t.done : t.already });
     else setResult({ ok: false, text: apiMessage(dict.api, r.code) });
   };
 
@@ -1131,7 +1153,7 @@ function ExportCard({ slug }: { slug: string }) {
   );
 }
 
-export type PublicMemoryItem = Omit<CardMemory, "id" | "publicConsent">;
+export type PublicMemoryItem = Omit<CardMemory, "id" | "publicConsent"> & { ref: string };
 
 /** Herkese açık hatıralar: salt okunur kartlar; kimlik, silme, şikâyet yok. */
 export function PublicMemoriesView({
@@ -1173,8 +1195,8 @@ export function PublicMemoriesView({
         <Card className="text-center text-muted">{t.empty}</Card>
       ) : (
         <ul className="flex flex-col gap-4">
-          {memories.map((m, i) => (
-            <li key={i}>
+          {memories.map((m) => (
+            <li key={m.ref}>
               <OpenedMemoryCard slug={slug} m={m} when={df.format(new Date(m.createdAt))} />
             </li>
           ))}

@@ -4,6 +4,8 @@ import { accepting, type Ctx } from "./context";
 import type { Queryable } from "./db";
 import { hmac, looksLikeToken, randomToken } from "./crypto";
 import { AppError } from "./errors";
+import { assertNotPaused } from "./settings";
+import { flagMemory } from "./moderation";
 import { idemLookup, idemStore, isUniqueViolation, type IdemKey } from "./idempotency";
 import { isValidSlug } from "./slug";
 import { abandonPrepared, commitMedia, dropAssets, flushDeletions, prepareMedia, type PreparedMedia } from "./uploads";
@@ -18,6 +20,38 @@ async function boxBySlug(q: Queryable, slug: string): Promise<BoxLite | null> {
   if (!isValidSlug(slug)) return null;
   const [b] = await q.query<BoxLite>("select id, status, accepting_memories from boxes where public_slug = $1", [slug]);
   return b ?? null;
+}
+
+/**
+ * Kutu başına üst sınırlar (Bölüm 11; ortamdan ayarlanabilir, ürün sahibinin onayına tabi):
+ * 100 hatıra, 20 ses kaydı, 20 fotoğraf. Sayım, kutu satırı kilitlenerek transaction içinde
+ * yapılır; eşzamanlı gönderimler sınırı aşamaz.
+ */
+const envInt = (name: string, d: number) => {
+  const n = Number(process.env[name]);
+  return Number.isInteger(n) && n > 0 ? n : d;
+};
+export const BOX_LIMITS = {
+  memories: envInt("BOX_MAX_MEMORIES", 100),
+  audio: envInt("BOX_MAX_AUDIO", 20),
+  photo: envInt("BOX_MAX_PHOTOS", 20),
+};
+
+async function assertCapacity(q: Queryable, boxId: string, add: { memory: boolean; audio: boolean; photo: boolean }, exceptMemoryId?: string) {
+  if (!add.memory && !add.audio && !add.photo) return;
+  await q.query("select id from boxes where id = $1 for update", [boxId]);
+  const [c] = await q.query<{ n: number; audio: number; photo: number }>(
+    `select count(*)::int as n,
+            count(audio_asset_id)::int as audio,
+            count(photo_asset_id)::int as photo
+       from memories where box_id = $1 and status = 'active' and id <> coalesce($2::uuid, '00000000-0000-0000-0000-000000000000')`,
+    [boxId, exceptMemoryId ?? null],
+  );
+  if (add.memory && c.n >= BOX_LIMITS.memories) throw new AppError("box_full");
+  const full: Record<string, string> = {};
+  if (add.audio && c.audio >= BOX_LIMITS.audio) full.audio = "boxMediaFull";
+  if (add.photo && c.photo >= BOX_LIMITS.photo) full.photo = "boxMediaFull";
+  if (Object.keys(full).length) throw new AppError("invalid_input", full);
 }
 
 function assertOpen(ctx: Ctx, box: BoxLite | null): asserts box is BoxLite {
@@ -102,6 +136,7 @@ export async function submitMemory(
   // Yavaş medya işini transaction'dan önce yap; kutu kapalıysa hiç başlama.
   const pre = await boxBySlug(ctx.db, slug);
   assertOpen(ctx, pre);
+  await assertNotPaused(ctx, "submissions_paused");
   if (await visitorHasMemory(ctx, pre.id, visitorToken)) throw new AppError("already_submitted");
   const prepared: (PreparedMedia | null)[] = [];
   try {
@@ -126,6 +161,7 @@ export async function submitMemory(
       }
       const d = v.data;
       if (box.id !== pre.id) throw new AppError("not_found");
+      await assertCapacity(q, box.id, { memory: true, audio: !!audio, photo: !!photo });
       if (audio) await commitMedia(ctx, q, box.id, audio);
       if (photo) await commitMedia(ctx, q, box.id, photo);
       const inserted = await q.query<{ id: string }>(
@@ -139,6 +175,7 @@ export async function submitMemory(
       );
       if (!inserted.length) throw new AppError("already_submitted");
       const memoryId = inserted[0].id;
+      await flagMemory(ctx, q, box.id, memoryId, [d.senderName, d.message, d.songNote]);
       const editToken = randomToken();
       await q.query("insert into sender_credentials (memory_id, token_hash, created_at) values ($1, $2, $3)", [
         memoryId,
@@ -360,6 +397,7 @@ export async function editMemory(
   if (!accepting(ctx)) throw new AppError("campaign_closed");
   if (pre.box_status !== "active" || !pre.box_accepting || pre.status !== "active") throw new AppError("box_closed");
   if (pre.version !== expected) throw new AppError("version_conflict");
+  await assertNotPaused(ctx, "submissions_paused");
   if (!hasAnyContent(v.data, { audio: !!pre.audio_asset_id, photo: !!pre.photo_asset_id })) {
     throw new AppError("invalid_input", { message: "atLeastOne" });
   }
@@ -390,6 +428,8 @@ export async function editMemory(
       }
       if (m.edit_count >= MAX_EDITS) throw new AppError("no_edits_left");
       const d = v.data;
+      // Yalnız YENİ eklenen medya sayılır (mevcut olanı değiştirmek sınırı etkilemez).
+      await assertCapacity(q, m.box_id, { memory: false, audio: !!audio && !m.audio_asset_id, photo: !!photo && !m.photo_asset_id }, m.memory_id);
       if (audio) await commitMedia(ctx, q, m.box_id, audio);
       if (photo) await commitMedia(ctx, q, m.box_id, photo);
       const nextAudio = d.audio === "keep" ? m.audio_asset_id : (audio?.assetId ?? null);
@@ -405,6 +445,7 @@ export async function editMemory(
          nextAudio, nextPhoto, d.publicConsent, ctx.now, m.memory_id, expected],
       );
       if (!rows.length) throw new AppError("version_conflict");
+      await flagMemory(ctx, q, m.box_id, m.memory_id, [d.senderName, d.message, d.songNote]);
       // Değiştirilen/kaldırılan eski dosyalar: kayıt silinir, dosya silme kuyruğuna girer.
       removed = await dropAssets(q, [
         m.audio_asset_id !== nextAudio ? m.audio_asset_id : null,
