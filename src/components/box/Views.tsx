@@ -30,6 +30,7 @@ import { ShareButtons } from "@/components/share/ShareButtons";
 import { Countdown } from "@/components/landing/Countdown";
 import { CassetteIcon, EnvelopeIcon, PolaroidIcon, VinylIcon } from "@/components/icons/MemoryIcons";
 import { EnvelopeOpening, VinylOpening, useReveal } from "./Reveal";
+import { OwnerEmailCard, type OwnerEmailState } from "@/components/email/EmailViews";
 import { REPORT_DETAILS_MAX, REPORT_REASONS, type ReportReason } from "@/lib/validation/report";
 
 export const btnPrimary =
@@ -669,6 +670,7 @@ export function OwnerPendingView({
   timeZone,
   accepting,
   campaignOpen,
+  email,
 }: {
   slug: string;
   counts: TypeCounts;
@@ -677,6 +679,7 @@ export function OwnerPendingView({
   timeZone: string;
   accepting: boolean;
   campaignOpen: boolean;
+  email?: OwnerEmailState;
 }) {
   const { dict } = useI18n();
   const router = useRouter();
@@ -726,6 +729,7 @@ export function OwnerPendingView({
         <CopyField id="owner-public-link" label={dict.owner.shareAgain} value={publicUrl} />
         <ShareButtons publicUrl={publicUrl} text={dict.share.ownerText} />
       </Card>
+      {email !== undefined ? <OwnerEmailCard slug={slug} initial={email} /> : null}
       <OwnerControls slug={slug} accepting={accepting} allowToggle={campaignOpen} />
     </div>
   );
@@ -749,10 +753,12 @@ export function OwnerOpenedView({
   slug,
   memories: initial,
   nextCursor: initialCursor,
+  email,
 }: {
   slug: string;
   memories: OwnerMemory[];
   nextCursor: string | null;
+  email?: OwnerEmailState;
 }) {
   const { dict, locale } = useI18n();
   const [memories, setMemories] = useState(initial);
@@ -805,6 +811,7 @@ export function OwnerOpenedView({
       <p role="status" className={msg ? "text-sm text-error" : "sr-only"}>
         {msg ?? ""}
       </p>
+      {email !== undefined ? <OwnerEmailCard slug={slug} initial={email} /> : null}
       <OwnerControls slug={slug} accepting={false} allowToggle={false} />
     </div>
   );

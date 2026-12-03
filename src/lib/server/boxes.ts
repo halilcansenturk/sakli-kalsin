@@ -8,6 +8,7 @@ import { AppError } from "./errors";
 import { isValidSlug } from "./slug";
 import { enqueueDeletion, flushDeletions } from "./uploads";
 import { tombstoneMemory } from "./memories";
+import { attachEmailOnCreate } from "./email-queue";
 import { idemLookup, idemStore, isUniqueViolation, type IdemKey } from "./idempotency";
 
 export const OWNER_SESSION_DAYS = 180;
@@ -81,12 +82,8 @@ export async function createBox(
         [box.id, hmac(ctx.secrets.sessionSecret, `owner:${ownerSessionToken}`), ctx.now, expires],
       );
       if (v.data.email) {
-        // Doğrulama e-postası Faz 4'te gönderilecek; doğrulanmamış adrese hatırlatma gitmez.
-        await q.query("insert into box_emails (box_id, email, updated_at) values ($1, $2, $3)", [
-          box.id,
-          v.data.email,
-          ctx.now,
-        ]);
+        // Doğrulama e-postası kuyruğa alınır (gönderim cron/after ile); doğrulanmamış adrese hatırlatma gitmez.
+        await attachEmailOnCreate(ctx, q, box.id, v.data.email);
       }
       const result: CreatedBox = { slug, ownerToken, ownerSessionToken, sessionExpiresAt: expires.toISOString() };
       await idemStore(ctx, idem, result, q);

@@ -73,8 +73,13 @@ export async function createPgliteDb(dataDir?: string): Promise<Db> {
   };
 }
 
+/**
+ * Migration'lar çalışma anında yalnız geliştirme/testte (PGlite) okunur; production'da
+ * `npm run db:migrate` kullanılır. Bu yüzden dosya erişimi derleme izlemesinin dışında tutulur
+ * (aksi hâlde tüm proje sunucu paketine girer).
+ */
 export function migrationsDir() {
-  return path.join(process.cwd(), "supabase", "migrations");
+  return path.join(/*turbopackIgnore: true*/ process.cwd(), "supabase", "migrations");
 }
 
 /** Sıralı migration'ları uygular; uygulanmış olanları atlar. */
@@ -83,11 +88,11 @@ export async function migrate(db: Db, dir = migrationsDir()): Promise<string[]> 
     "create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())",
   );
   const done = new Set((await db.query<{ name: string }>("select name from schema_migrations")).map((r) => r.name));
-  const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
+  const files = readdirSync(/*turbopackIgnore: true*/ dir).filter((f) => f.endsWith(".sql")).sort();
   const applied: string[] = [];
   for (const f of files) {
     if (done.has(f)) continue;
-    const sql = readFileSync(path.join(dir, f), "utf8");
+    const sql = readFileSync(/*turbopackIgnore: true*/ path.join(dir, f), "utf8");
     // Çok ifadeli SQL'i ve kaydını tek işlemde çalıştır (hata olursa hiçbiri uygulanmaz).
     await db.exec(`begin;\n${sql}\ninsert into schema_migrations(name) values ('${f.replace(/'/g, "''")}');\ncommit;`);
     applied.push(f);

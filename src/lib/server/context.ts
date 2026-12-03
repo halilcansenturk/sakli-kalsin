@@ -8,6 +8,8 @@ import type { Secrets } from "./secrets";
 import { getSecrets } from "./secrets";
 import type { Storage } from "./storage";
 import { getStorage } from "./storage";
+import type { Mailer } from "./mail";
+import { getMailer, getSiteUrl } from "./mail";
 
 /**
  * Servis bağlamı. Saat (`now`) dışarıdan verilir: production'da sunucu saati,
@@ -19,6 +21,9 @@ export type Ctx = {
   campaign: Campaign;
   secrets: Secrets;
   storage: Storage;
+  mailer: Mailer;
+  /** E-posta bağlantıları için site kökü; production'da yapılandırılmamışsa null. */
+  siteUrl: string | null;
 };
 
 export async function requestContext(): Promise<Ctx> {
@@ -30,6 +35,8 @@ export async function requestContext(): Promise<Ctx> {
     campaign: resolveCampaign(),
     secrets: getSecrets(),
     storage: await getStorage(),
+    mailer: getMailer(),
+    siteUrl: getSiteUrl(),
   };
 }
 

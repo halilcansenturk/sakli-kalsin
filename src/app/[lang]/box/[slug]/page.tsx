@@ -8,6 +8,8 @@ import { OwnerOpenedView, OwnerPendingView } from "@/components/box/Views";
 import { accepting, requestContext } from "@/lib/server/context";
 import { getOwnerView, isValidSlug } from "@/lib/server/boxes";
 import { AppError } from "@/lib/server/errors";
+import { getOwnerEmail } from "@/lib/server/email";
+import { LostAccessActions } from "@/components/email/EmailViews";
 import { ownerCookie, readCookie } from "@/lib/server/http";
 import { headers } from "next/headers";
 
@@ -52,12 +54,14 @@ async function OwnerContent({
         <Card className="text-center">
           <h1 className="font-display text-2xl text-cream">{noAccess.title}</h1>
           <p className="mt-2 text-muted">{noAccess.body}</p>
+          <LostAccessActions slug={slug} />
         </Card>
       );
     }
     throw e;
   }
 
+  const email = await getOwnerEmail(ctx, slug, await readCookie(ownerCookie(slug)));
   const h = await headers();
   const proto = h.get("x-forwarded-proto") ?? "http";
   const origin = process.env.NEXT_PUBLIC_SITE_URL ?? `${proto}://${h.get("host")}`;
@@ -73,8 +77,9 @@ async function OwnerContent({
         timeZone={ctx.campaign.timeZone}
         accepting={view.acceptingMemories}
         campaignOpen={accepting(ctx)}
+        email={email}
       />
     );
   }
-  return <OwnerOpenedView slug={slug} memories={view.memories} nextCursor={view.nextCursor} />;
+  return <OwnerOpenedView slug={slug} memories={view.memories} nextCursor={view.nextCursor} email={email} />;
 }

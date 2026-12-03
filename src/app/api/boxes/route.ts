@@ -1,6 +1,7 @@
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
 import { createBox } from "@/lib/server/boxes";
 import { requestContext } from "@/lib/server/context";
+import { processOutbox } from "@/lib/server/email";
 import { parseIdemHeader } from "@/lib/server/idempotency";
 import { assertSameOrigin, handle, json, ownerCookie, readJson, setSecureCookie } from "@/lib/server/http";
 
@@ -19,6 +20,8 @@ export async function POST(req: NextRequest) {
       },
       parseIdemHeader(req.headers.get("idempotency-key")),
     );
+    // Doğrulama e-postası kuyrukta kalıcıdır; bu yalnız hızlandırma (asıl gönderim cron ile).
+    if (typeof body.email === "string" && body.email.trim()) after(() => processOutbox(ctx, 10).catch(() => {}));
     const res = json({ slug: created.slug, ownerToken: created.ownerToken }, 201);
     setSecureCookie(res, ownerCookie(created.slug), created.ownerSessionToken, created.sessionExpiresAt);
     return res;

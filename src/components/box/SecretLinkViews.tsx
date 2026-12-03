@@ -26,7 +26,7 @@ import { NO_MEDIA } from "./MediaFields";
  * URL fragment'ındaki (#) gizli tokenı okur, adres çubuğundan HEMEN siler ve döner.
  * Fragment HTTP isteğiyle sunucuya veya Referer'a gitmez; bu sayfada üçüncü taraf script yoktur.
  */
-function takeFragmentToken(): string | null {
+export function takeFragmentToken(): string | null {
   const raw = window.location.hash.slice(1);
   if (!raw) return null;
   window.history.replaceState(null, "", window.location.pathname + window.location.search);

@@ -739,10 +739,10 @@ Native mobil uygulama, ücretli sistem, sosyal ağ/takip/sohbet, herkesin hatır
 - [x] Tüm içeriklerde kilit, sahiplik, limit, rapor ve silme testleri. (Sahip şikâyeti; public şikâyet Faz 5, moderasyon Faz 6.)
 
 ### Faz 4 — E-posta ve zamanlama
-- [ ] İsteğe bağlı e-posta alanı, doğrulama ve hatırlatma tercihi.
-- [ ] Doğrulanmış e-postadan güvenli erişim kurtarma.
-- [ ] Mail şablonu, outbox, cron, retry/dedupe, unsubscribe, bounce/complaint.
-- [ ] Sahte zamanlı test kampanyasında mail olmadan açılış, e-posta gönderimi ve tekrar çağrı senaryoları.
+- [x] İsteğe bağlı e-posta alanı, doğrulama ve hatırlatma tercihi.
+- [x] Doğrulanmış e-postadan güvenli erişim kurtarma.
+- [x] Mail şablonu, outbox, cron, retry/dedupe, unsubscribe, bounce/complaint. (Resend hesabı, alan adı SPF/DKIM/DMARC ve cron kurulumu ürün sahibinde bekliyor.)
+- [x] Sahte zamanlı test kampanyasında mail olmadan açılış, e-posta gönderimi ve tekrar çağrı senaryoları.
 
 ### Faz 5 — Açılış deneyimi, herkese açma, ZIP ve istatistik
 - [ ] Gece yarısı otomatik server doğrulama, açılış animasyonu, reduced motion.

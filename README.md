@@ -11,8 +11,9 @@
 |---|---|
 | 1 — Proje temeli ve görsel tasarım | ✅ Tamamlandı (Tropic Fresh fontu bekleniyor) |
 | 2 — Kutu oluşturma, veritabanı, sahip erişimi | ✅ Tamamlandı (yerel; Supabase bağlantısı bekleniyor) |
-| 3 — Şarkı ve özel medya | 🟡 Büyük kısmı tamam — YouTube anahtarı, açılış animasyonları ve şikâyet akışı bekliyor |
-| 4–7 | Bekliyor |
+| 3 — Şarkı ve özel medya | ✅ Tamamlandı (gerçek YouTube anahtarıyla arama testi bekliyor) |
+| 4 — E-posta ve zamanlama | ✅ Kod tamam (Resend hesabı/alan adı ve cron kurulumu bekliyor; gerçek gönderim yapılmadı) |
+| 5–7 | Bekliyor |
 
 **Çalışanlar:** kutu oluşturma (iki bağlantı), public hatıra sayfası, yazı + şarkı bağlantısı gönderimi,
 gizli düzenleme bağlantısı ve 5 düzenleme hakkı, sahip paneli (açılışa kadar yalnız sayılar), kabulü
@@ -23,8 +24,10 @@ Hatıra kartlarında açılış hareketleri (zarf açılır, plak kılıftan ç�
 ve bekleme ekranında yeni kabul edilen hatıranın kutuya düşmesi (45 sn'de bir yalnız adet yoklaması).
 Açılıştan sonra kutu sahibi her hatırayı şikâyet edebilir (`POST /api/reports`; içerik kopyalanmaz).
 **Henüz yok (bilerek):** gece yarısı kutu açılış animasyonu (Faz 5), herkese açık sayfadan şikâyet (Faz 5),
-şikâyetleri inceleyen moderasyon paneli (Faz 6), e-posta doğrulama ve gönderimi (Faz 4 —
-e-posta şimdilik yalnız doğrulanmamış olarak saklanır), rate limit / bot koruması (Faz 6), reklam.
+şikâyetleri inceleyen moderasyon paneli (Faz 6), rate limit / bot koruması (Faz 6), reklam.
+**Faz 4 ile eklenenler:** isteğe bağlı e-posta doğrulama, sahip panelinde e-posta/hatırlatma ayarları,
+doğrulanmış e-postayla erişim kurtarma, 1 Ocak hatırlatması (outbox + cron), tek tık abonelikten çıkma,
+geri dönen/şikâyet eden adresleri bastırma.
 
 ## Teknoloji
 
@@ -137,10 +140,59 @@ Varsayılan kapalı; yalnız ♪ düğmesiyle başlar, ses %20 düzeyinde açıl
 - **YouTube (varsayılan, `file: null`)** — resmi gömülü oynatıcı küçük bir panelde görünür (YouTube kuralı:
   oynatıcı gizlenemez, en az 200×200 px).
 
+## E-posta ve zamanlama (Faz 4)
+
+E-posta **isteğe bağlıdır**; kutu oluşturma, paylaşma ve 1 Ocak'ta gizli bağlantıyla açma e-postasız çalışır.
+Kutu açılışı e-posta servisinden bağımsızdır (servis çökse de tam vaktinde açılır).
+
+- **Doğrulama:** kutu oluşturulurken adres verilirse doğrulama işi kuyruğa girer. Bağlantı 24 saat geçerli,
+  tek kullanımlık; token URL fragment'ında taşınır ve sayfada **düğmeye basılınca** POST edilir (bağlantı
+  tarayıcıları otomatik tüketemez). Yeniden gönderme kutu başına saatte 3 / günde 6.
+- **Adres değişikliği:** sürüm artar; eski bağlantılar ve bekleyen işler geçersizleşir.
+- **Erişim kurtarma (`/recover`):** doğrulanmış adrese 30 dk geçerli tek kullanımlık giriş bağlantısı.
+  Yanıt her durumda aynıdır (adres/kutu varlığı sızmaz); kutu başına saatte 3. Sahip paneline yetkisiz
+  girilince "doğrulanmış e-postama bağlantı gönder" seçeneği çıkar.
+- **1 Ocak hatırlatması:** doğrulama sonrası `unlock:<kampanya>:<kutu>` tekil anahtarıyla kuyruğa girer;
+  `scheduled_at` = açılış anı. Gönderim anında koşullar yeniden kontrol edilir (aktif kutu, doğrulanmış,
+  hatırlatma açık, bastırılmamış). İçerikte hatıra, gönderen adı veya token yoktur; CTA kutu sayfasıdır.
+- **Tokenlar kuyrukta tutulmaz:** bağlantı tokenı gönderim anında üretilir, yalnız HMAC'i saklanır.
+- **Kuyruk (`email_outbox`):** `FOR UPDATE SKIP LOCKED` + 2 dk lease; iş kimliği sağlayıcıya
+  `Idempotency-Key` olarak gider (belirsiz hatada yeniden deneme çift göndermez). Geçici hatada
+  üstel geri çekilme (en çok 6 deneme), kalıcı hatada `failed`.
+- **Abonelikten çıkma:** imzalı bağlantı + RFC 8058 tek tık (`List-Unsubscribe-Post`). GET hiçbir şeyi değiştirmez.
+- **Geri dönme/şikâyet:** `POST /api/email/webhook` (Resend/Svix imzası) → adres bastırılır, hatırlatmalar kapanır.
+- **Gönderici:** `RESEND_API_KEY` + `MAIL_FROM` varsa Resend. Yoksa geliştirmede **gönderilmez**,
+  `.data/mail-sink/` altına `.json` + `.html` yazılır; production'da işler kuyrukta bekler.
+
+### Zamanlayıcı (cron)
+
+| Uç | İş | Önerilen sıklık |
+|---|---|---|
+| `GET /api/cron/reminders` | E-posta kuyruğunu işler | 5 dakikada bir (açılış gecesi yoğun) |
+| `GET /api/cron/cleanup` | Süresi dolan yükleme/token/oturum, sahipsiz medya, silme kuyruğu | Günde bir |
+
+İkisi de `Authorization: Bearer $CRON_SECRET` ister; `CRON_SECRET` yoksa 404 döner. Tekrar çağrı güvenlidir.
+Vercel Hobby planında cron günde en fazla bir kez çalışır; 5 dakikalık sıklık için Pro plan veya harici
+bir zamanlayıcı gerekir (karar ürün sahibinde). Son çalışmalar `cron_heartbeats` tablosunda tutulur.
+
 ## Geliştirme önizlemeleri (yalnız dev)
 
 `/dev/index` — kutu oluşturuldu, hatıra bırakma, gönderildi, sahip paneli, kapalı kutu ekranları.
 Tüm veriler **MOCK** etiketli örnektir; production build'de bu sayfalar 404 döner.
+
+## Test sonuçları (Faz 4, 4 Aralık 2026)
+
+- `lint` ✅ · `typecheck` ✅ · `test` ✅ 92/92 (17 e-posta testi eklendi) · `build` ✅ (uyarısız)
+- Sahte zamanlı senaryolar: açılıştan önce hatırlatma yok; açılışta tek gönderim, tekrar çağrıda yok;
+  e-posta servisi çökerken kutu açılıyor ve geri çekilmeyle yeniden deneniyor; kalıcı hata `failed`;
+  lease'i dolan iş yeniden alınıyor; eşzamanlı iki çağrı çift göndermiyor; doğrulanmamış / hatırlatmayı
+  kapatmış / silinmiş / bastırılmış kutuya gitmiyor; kurtarma tek kullanımlık, 30 dk, saatte 3.
+- Tarayıcı (yerel, gerçek gönderim yok): kutu oluştur → doğrulama postası `mail-sink`'e düştü → bağlantı
+  dil yönlendirmesinden fragment'ı koruyarak geçti, adres çubuğundan silindi → düğmeyle doğrulandı →
+  `/recover` → giriş bağlantısı → sahip paneli açıldı, e-posta kartı "Doğrulandı".
+- Henüz yok: gerçek Resend gönderimi, gerçek webhook olayı, gerçek cron çalıştırması.
+- Ek düzeltme: geliştirmeye özgü migration okuyucusu build izlemesinden çıkarıldı (önceden tüm proje
+  sunucu paketine girebiliyordu; Turbopack uyarısı giderildi).
 
 ## Test sonuçları (Faz 3, 3 Aralık 2026)
 
