@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { lang } from "next/root-params";
-import { getDictionary } from "@/lib/i18n";
+import { format, getDictionary } from "@/lib/i18n";
+import { possessive } from "@/lib/i18n/possessive";
+import { ogSafeName } from "@/lib/og/card";
 import { defaultLocale, isLocale } from "@/lib/i18n/config";
 import { PageShell, Card } from "@/components/ui/PageShell";
 import { PublicBoxView, type PublicBoxStatus } from "@/components/box/Views";
@@ -11,6 +14,31 @@ import { visitorState } from "@/lib/server/memories";
 import { readCookie, senderCookie, visitorCookie } from "@/lib/server/http";
 import { isBoxPublic } from "@/lib/server/public-box";
 import Link from "next/link";
+
+/**
+ * Paylaşım önizlemesi: yalnız görünen isim (escape React/Next tarafından yapılır, uzunluk sınırlı).
+ * Bireysel kutular arama motorlarında listelenmez (noindex), ama X/WhatsApp önizleme botları kartı okuyabilir.
+ */
+export async function generateMetadata({ params }: PageProps<"/[lang]/h/[slug]">): Promise<Metadata> {
+  const l = await lang();
+  const locale = isLocale(l) ? l : defaultLocale;
+  const dict = getDictionary(locale);
+  const { slug } = await params;
+  const box = isValidSlug(slug) ? await getPublicBox(await requestContext(), slug) : null;
+  const name = box && box.closedReason !== "suspended" ? ogSafeName(box.displayName) : "";
+  const robots = { index: false, follow: false };
+  if (!name) return { title: dict.meta.title, robots };
+  const owner = possessive(name, locale);
+  const title = `${format(dict.publicBox.title, { owner })} — Saklı Kalsın`;
+  const description = format(dict.og.boxDescription, { owner });
+  return {
+    title,
+    description,
+    robots,
+    openGraph: { title, description, type: "website", url: `/h/${slug}` },
+    twitter: { card: "summary_large_image", title, description },
+  };
+}
 
 /** Herkese açık hatıra bırakma sayfası. Yalnız görünen isim ve kampanya bilgisi gösterilir. */
 export default async function PublicBoxPage({ params }: PageProps<"/[lang]/h/[slug]">) {

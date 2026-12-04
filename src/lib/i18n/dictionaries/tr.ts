@@ -4,6 +4,12 @@ const tr = {
     description:
       "Sevdiklerin sana bir şarkı, bir mektup, bir fotoğraf veya ses kaydı bıraksın. Hatıralarını 1 Ocak 2027'de aç. Ücretsiz, üyelik gerekmez.",
   },
+  og: {
+    heading: "Bir şarkı, bir ses, bir hatıra.",
+    sub: "Sevdiklerin bıraksın, 1 Ocak 2027'de birlikte açılsın. Ücretsiz, üyelik yok.",
+    boxSub: "Bir şarkı, bir mektup, bir ses ya da fotoğraf bırak.",
+    boxDescription: "{owner} hatıra kutusuna bir şarkı, bir mektup, bir ses ya da fotoğraf bırak. 1 Ocak 2027'de açılacak.",
+  },
   common: {
     skipToContent: "İçeriğe geç",
     language: "Dil",
@@ -83,6 +89,7 @@ const tr = {
     publicLinkTitle: "Paylaşım bağlantın",
     publicLinkBody: "Bu bağlantıyı paylaş; arkadaşların hesap açmadan hatıra bırakabilir.",
     shareX: "X'te paylaş",
+    shareWhatsapp: "WhatsApp",
     shareNative: "Paylaş",
     secretTitle: "Gizli erişim bağlantın",
     secretWarning:
@@ -433,6 +440,10 @@ const tr = {
       "",
       "Zamanı geldiğinde açacağım. 🤎",
     ].join("\n"),
+  },
+  ads: {
+    label: "Reklam",
+    placeholder: "Reklam alanı — geliştirme yer tutucusu, gerçek reklam yok",
   },
   legal: {
     updated: "Son güncelleme: {date}",

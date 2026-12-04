@@ -40,6 +40,7 @@ export const LIMITS = {
   human: { bucket: "human_ip", max: 30, windowMs: 10 * M },
   /** Şarkı arama: ağ adresi başına 10 dakikada 30 (ortak günlük kota ayrıca vardır). */
   musicSearch: { bucket: "music_ip", max: 30, windowMs: 10 * M },
+  event: { bucket: "event_ip", max: 60, windowMs: 10 * M },
   /** Yönetici girişi: ağ adresi başına 10 dakikada 10, e-posta başına saatte 20. */
   adminLoginIp: { bucket: "adm_login_ip", max: 10, windowMs: 10 * M },
   adminLoginEmail: { bucket: "adm_login_mail", max: 20, windowMs: H },

@@ -10,7 +10,7 @@ const text = (slug: LegalSlug, locale: "tr" | "en", info = legalInfo({})) => JSO
 
 describe("yasal metinler", () => {
   it("bilgi yoksa uydurmaz: açıkça 'yayından önce açıklanacak' yazar", () => {
-    expect(legalInfo({})).toEqual({ controller: null, email: null });
+    expect(legalInfo({})).toEqual({ controller: null, email: null, ads: false });
     expect(legalInfo({ SUPPORT_EMAIL: "geçersiz" }).email).toBeNull();
     expect(text("privacy", "tr")).toContain("[yayından önce açıklanacak]");
     expect(text("contact", "en")).toContain("[to be announced before launch]");

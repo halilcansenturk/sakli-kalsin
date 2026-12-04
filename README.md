@@ -14,7 +14,7 @@
 | 3 — Şarkı ve özel medya | ✅ Tamamlandı (gerçek YouTube anahtarıyla arama testi bekliyor) |
 | 4 — E-posta ve zamanlama | ✅ Kod tamam (Resend hesabı/alan adı ve cron kurulumu bekliyor; gerçek gönderim yapılmadı) |
 | 5 — Açılış, herkese açma, ZIP, istatistik | ✅ Tamamlandı (herkese açık sayfadan şikâyet Faz 6'ya bırakıldı) |
-| 6 — Paylaşım, güvenlik, yönetici, reklam | 🟡 6a güvenlik, 6b yönetici paneli, 6c yasal sayfalar + saklama süresi tamam; OG/SEO ve reklam sırada |
+| 6 — Paylaşım, güvenlik, yönetici, reklam | 🟡 6a–6d tamam (güvenlik, yönetici, yasal, paylaşım/ölçüm/reklam bayrağı); ortam belgeleri sırada |
 | 7 | Bekliyor |
 
 **Çalışanlar:** kutu oluşturma (iki bağlantı), public hatıra sayfası, yazı + şarkı bağlantısı gönderimi,
@@ -202,6 +202,41 @@ bir zamanlayıcı gerekir (karar ürün sahibinde). Son çalışmalar `cron_hear
 
 `/dev/index` — kutu oluşturuldu, hatıra bırakma, gönderildi, sahip paneli, kapalı kutu ekranları.
 Tüm veriler **MOCK** etiketli örnektir; production build'de bu sayfalar 404 döner.
+
+## Paylaşım kartı, arama motoru, ölçüm ve reklam bayrağı (Faz 6d)
+
+- **Paylaşım görseli** (1200×630, kodla üretilir): site geneli `/{dil}/opengraph-image` (build'de) ve kutuya
+  özel `/{dil}/h/<slug>/opengraph-image` — yalnız görünen isim ("Ayşe Gül'ün hatıra kutusu"); isim kontrol
+  karakterlerinden temizlenir, 40 karakterle sınırlanır. Bilinmeyen/askıdaki kutu genel görsele düşer.
+  Kutu sayfası başlık/açıklama da yalnız ismi içerir ve `noindex` kalır. Görsel yolları dil yönlendirmesine
+  takılmaz (botlar doğrudan alır).
+- **robots.txt / sitemap.xml**: sitemap yalnız ana sayfa, oluşturma ve yasal sayfalar (`NEXT_PUBLIC_SITE_URL`
+  yoksa boş). Gizli/yönetim/doğrulama yolları engelli; `/h/` bilerek engellenmez (X ve WhatsApp botları
+  robots.txt'ye uyar, kart bozulurdu) — arama dışı tutulması `noindex` ile.
+- **WhatsApp paylaşımı** X ve cihaz paylaşımının yanına eklendi (yalnız herkese açık bağlantı).
+- **Ölçüm** (`event_counts`, 0008 migration): yalnız gün + olay + kanal başına sayı; çerez, kimlik, IP,
+  kutu/hatıra kimliği, URL yok, üçüncü taraf yok. Sunucu olayları gerçek işlemle aynı transaction'da
+  sayılır (`box_created`, `memory_submitted`, `email_verified`, ilk açılışta bir kez `box_opened`);
+  tarayıcı yalnız `share_clicked` (x/whatsapp/native/copy/stat) ve `create_from_success` gönderebilir
+  (`POST /api/events`, sıkı doğrulama, hız sınırı). Yönetici panosunda son 14 gün toplamları; gizlilik
+  metninde anlatılıyor.
+- **AdSense bayrağı**: varsayılan kapalı. Geliştirmede açılırsa yalnız etiketli yer tutucu; gerçek reklam
+  yalnız production + geçerli yayıncı/slot kimliği ile, yalnız ana sayfada, "Reklam" etiketli ve yer
+  ayrılmış (CLS yok) alanda. CSP yalnız o zaman ve yalnız `/` için genişler; gizlilik metnine AdSense
+  bölümü kendiliğinden eklenir; `/ads.txt` kimlikten üretilir. Doldurulmayan/engellenen reklamda alan
+  gizlenir. Başarı ekranı slotu, gizli düzenleme bağlantısı gösteren sayfada **kullanılmaz**; içeriksiz
+  ayrı `/submitted` sayfası reklam onayı gelince eklenecek.
+
+## Test sonuçları (Faz 6d, 4 Aralık 2026)
+
+- `lint` ✅ · `typecheck` ✅ · `test` ✅ 143/143 (6 test eklendi) · `build` ✅
+- Testler: olaylar gerçek işlemle sayılıyor, idempotent tekrar ve ikinci açılış sayılmıyor; istemci yalnız
+  izinli olay/kanal gönderebiliyor; tabloda kimlik sütunu yok; reklam modları (kapalı/yer tutucu/gerçek),
+  ads.txt, gizlilik metninin reklam durumuna uyması; sitemap/robots kuralları; isim temizleme.
+- Tarayıcı/curl: Türkçe karakterli OG görselleri (genel + "Ayşe Gül'ün hatıra kutusu") doğru; Twitterbot
+  olarak kutu sayfasında og/twitter etiketleri ve `noindex`; kopyala → `/api/events` 204; izinsiz olay 400,
+  başka origin 403; reklam kapalıyken `/ads.txt` 404 ve sayfada reklam yok.
+- Henüz yok: gerçek X / WhatsApp önizleme testi (yayındaki alan adı gerekir), gerçek AdSense.
 
 ## Yasal sayfalar ve saklama süresi (Faz 6c)
 

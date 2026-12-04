@@ -13,6 +13,12 @@ export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const first = pathname.split("/")[1];
 
+  // Paylaşım görselleri (/tr/opengraph-image, /tr/h/<slug>/opengraph-image) botlar tarafından doğrudan
+  // istenir: yönlendirme ve dil çerezi olmadan olduğu gibi sunulur.
+  if (isLocale(first) && /\/(opengraph|twitter)-image(?:-[\w]+)?$/.test(pathname)) {
+    return NextResponse.next();
+  }
+
   if (isLocale(first)) {
     const url = request.nextUrl.clone();
     url.pathname = pathname.slice(first.length + 1) || "/";

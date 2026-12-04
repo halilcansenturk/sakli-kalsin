@@ -1,4 +1,5 @@
 import "server-only";
+import { countEvent } from "./events";
 import type { Locale } from "@/lib/i18n/config";
 import { validateCreateBox, type CreateBoxInput } from "@/lib/validation/create-box";
 import { accepting, campaignId, unlocked, type Ctx } from "./context";
@@ -89,6 +90,7 @@ export async function createBox(
       }
       const result: CreatedBox = { slug, ownerToken, ownerSessionToken, sessionExpiresAt: expires.toISOString() };
       await idemStore(ctx, idem, result, q);
+      await countEvent(ctx, "box_created", "", q);
       return result;
     });
 
@@ -252,6 +254,11 @@ export async function getOwnerView(
   const base = { displayName: box.display_name, acceptingMemories: box.accepting_memories && accepting(ctx), counts };
   if (box.status !== "active" || !unlocked(ctx)) {
     return { state: "locked", ...base, unlockAt: ctx.campaign.unlockAt };
+  }
+  if (!cursor) {
+    // Açılıştan sonra sahibin kutuyu İLK açışı (toplam sayaç; kim/hangi kutu saklanmaz).
+    const first = await ctx.db.query("update boxes set first_opened_at = $2 where id = $1 and first_opened_at is null returning 1", [box.id, ctx.now]);
+    if (first.length) await countEvent(ctx, "box_opened");
   }
   let after: { t: string; id: string } | null = null;
   if (cursor) {

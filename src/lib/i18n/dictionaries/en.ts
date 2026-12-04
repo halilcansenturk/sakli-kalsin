@@ -6,6 +6,12 @@ const en: Dictionary = {
     description:
       "Let your loved ones leave you a song, a letter, a photo or a voice note. Open your memories on 1 January 2027. Free, no sign-up.",
   },
+  og: {
+    heading: "A song, a voice, a memory.",
+    sub: "Let the people you love leave something, and open it together on 1 January 2027. Free, no sign-up.",
+    boxSub: "Leave a song, a letter, a voice note or a photo.",
+    boxDescription: "Leave a song, a letter, a voice note or a photo in {owner} memory box. It opens on 1 January 2027.",
+  },
   common: {
     skipToContent: "Skip to content",
     language: "Language",
@@ -85,6 +91,7 @@ const en: Dictionary = {
     publicLinkTitle: "Your share link",
     publicLinkBody: "Share this link; your friends can leave memories without an account.",
     shareX: "Share on X",
+    shareWhatsapp: "WhatsApp",
     shareNative: "Share",
     secretTitle: "Your secret access link",
     secretWarning:
@@ -434,6 +441,10 @@ const en: Dictionary = {
       "",
       "I'll open it when the time comes. 🤎",
     ].join("\n"),
+  },
+  ads: {
+    label: "Advertisement",
+    placeholder: "Ad space — development placeholder, no real ad",
   },
   legal: {
     updated: "Last updated: {date}",

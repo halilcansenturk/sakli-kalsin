@@ -26,6 +26,15 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+const EVENT_LABELS: Record<string, string> = {
+  box_created: "Kutu oluşturuldu",
+  memory_submitted: "Hatıra bırakıldı",
+  share_clicked: "Paylaşım tıklaması",
+  create_from_success: "Başarı ekranından oluşturmaya geçiş",
+  email_verified: "E-posta doğrulandı",
+  box_opened: "Kutu ilk kez açıldı",
+};
+
 export default function AdminHome() {
   return (
     <Suspense fallback={<p role="status" className="text-muted">Yükleniyor…</p>}>
@@ -81,7 +90,25 @@ export default function AdminHome() {
                   ))}
                 </ul>
               )}
-              <p className="mt-2 text-xs text-muted">Yönlendirme (referral) dönüşümü ölçülmüyor: veri yok.</p>
+              <h3 className="mt-4 text-sm font-semibold text-cream">Olaylar — son 14 gün (toplam, kimliksiz)</h3>
+              {d.events.length === 0 ? (
+                <p className="text-sm text-muted">Veri yok.</p>
+              ) : (
+                <ul className="mt-2 grid grid-cols-1 gap-1 text-xs sm:grid-cols-2">
+                  {d.events.map((x) => (
+                    <li key={`${x.event}-${x.channel}`} className="flex justify-between gap-2 rounded-lg bg-night/50 px-3 py-1.5">
+                      <span className="text-muted">
+                        {EVENT_LABELS[x.event] ?? x.event}
+                        {x.channel ? ` · ${x.channel}` : ""}
+                      </span>
+                      <span className="tabular-nums text-cream">{x.count}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="mt-2 text-xs text-muted">
+                &quot;Başarı ekranından oluşturmaya geçiş&quot;, hatıra bırakan kişinin &quot;kendi kutunu oluştur&quot; düğmesine tıklama sayısıdır.
+              </p>
             </Section>
             <Section title="Şikâyetler">
               <div className={grid}>

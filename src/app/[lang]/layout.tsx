@@ -29,7 +29,13 @@ export async function generateMetadata(): Promise<Metadata> {
     title: dict.meta.title,
     description: dict.meta.description,
     metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
-    openGraph: { title: dict.meta.title, description: dict.meta.description, type: "website" },
+    openGraph: {
+      title: dict.meta.title,
+      description: dict.meta.description,
+      type: "website",
+      siteName: "Saklı Kalsın",
+      locale: l === "en" ? "en_GB" : "tr_TR",
+    },
     twitter: { card: "summary_large_image", title: dict.meta.title, description: dict.meta.description },
   };
 }

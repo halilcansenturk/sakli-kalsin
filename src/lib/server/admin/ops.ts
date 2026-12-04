@@ -1,4 +1,5 @@
 import "server-only";
+import { recentEvents } from "../events";
 import { campaignId, accepting, unlocked, type Ctx } from "../context";
 import { AppError } from "../errors";
 import { purgeBox } from "../boxes";
@@ -40,6 +41,8 @@ export type Dashboard = {
   boxes: { total: number; active: number; suspended: number; public: number; closed: number };
   memories: { active: number; quarantined: number; deleted: number; message: number; song: number; audio: number; photo: number; edits: number; audioMinutes: number };
   daily: { day: string; boxes: number; memories: number }[];
+  /** Son 14 gün olay toplamları (gizlilik dostu sayaçlar; kanal kırılımıyla). */
+  events: { event: string; channel: string; count: number }[];
   reports: { open: number; reviewing: number; resolved: number; dismissed: number; system: number };
   email: { withEmail: number; verified: number; optIn: number; outbox: Record<string, number>; suppressed: number };
   system: {
@@ -120,6 +123,7 @@ export async function getDashboard(ctx: Ctx, admin: Admin): Promise<Dashboard> {
     boxes: b,
     memories: { ...m, audioMinutes: Math.round(m.audio_ms / 6000) / 10 },
     daily,
+    events: await eventTotals(ctx),
     reports: r,
     email: { withEmail: e.with_email, verified: e.verified, optIn: e.opt_in, outbox, suppressed: sup.n },
     system: {
@@ -496,4 +500,15 @@ export async function listAudit(ctx: Ctx, admin: Admin, cursor: unknown) {
     })),
     nextCursor: rows.length > PAGE * 2 ? String(off + PAGE * 2) : null,
   };
+}
+
+async function eventTotals(ctx: Ctx) {
+  const m = new Map<string, { event: string; channel: string; count: number }>();
+  for (const r of await recentEvents(ctx, 14)) {
+    const k = `${r.event}|${r.channel}`;
+    const cur = m.get(k) ?? { event: r.event, channel: r.channel, count: 0 };
+    cur.count += r.count;
+    m.set(k, cur);
+  }
+  return [...m.values()];
 }

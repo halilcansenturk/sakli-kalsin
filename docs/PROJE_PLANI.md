@@ -647,11 +647,11 @@ Saklı Kalsın. Zamanı geldiğinde aç. 🤎
 
 - [ ] X web intent URL'si ile metin ve public bağlantıyı doğru encode et. X'in güncel paylaşım parametrelerini kontrol et; API entegrasyonu veya OAuth zorunlu değil.
 - [ ] Public link kopyalama, WhatsApp ve destekleyen cihazlarda Web Share API; paylaşım metnini düzenlemeye izin ver.
-- [ ] OG title, description, image; X Card metadata. 1200×630 önerilen paylaşım görseli, marka ve kampanya tarihi. Kullanıcıya özel metadata yalnız görünen isim içerir; güvenli escape ve uzunluk sınırı uygula.
-- [ ] Gizli erişim, yönetim, doğrulama ve kurtarma sayfalarına noindex ve üçüncü taraf analytics yasağı. Sitemap yalnız uygun public marketing sayfalarını içersin; bireysel kutuların arama motorlarında listelenmemesi önerilir. Sosyal önizleme robotlarının public paylaşım kartına erişimini bozma.
+- [x] OG title, description, image; X Card metadata. (6d) 1200×630 önerilen paylaşım görseli, marka ve kampanya tarihi. Kullanıcıya özel metadata yalnız görünen isim içerir; güvenli escape ve uzunluk sınırı uygula.
+- [x] (6d: robots.txt + sitemap; /h/ önizleme botları için açık, noindex) Gizli erişim, yönetim, doğrulama ve kurtarma sayfalarına noindex ve üçüncü taraf analytics yasağı. Sitemap yalnız uygun public marketing sayfalarını içersin; bireysel kutuların arama motorlarında listelenmemesi önerilir. Sosyal önizleme robotlarının public paylaşım kartına erişimini bozma.
 - [ ] Hatıra gönderim başarısından sonra `Sen de kendi hatıra kutunu oluştur` CTA'sı. Kutu sahibi panelinde yeniden paylaşım CTA'sı.
 - [ ] Sahte kullanıcı sayısı, yapay sosyal kanıt, otomatik X spam'i yok.
-- [ ] Gizlilik dostu ve toplulaştırılmış event ölçümü: `box_created`, `share_clicked`, `memory_submitted`, `create_from_success`, `email_verified`, `box_opened`. İçerik, ses, e-posta, özel token, tam kişisel URL event payload'ına eklenmez. Gerekli cookie/analytics izinleri doğrulanır.
+- [x] (6d: event_counts, çerezsiz/kimliksiz) Gizlilik dostu ve toplulaştırılmış event ölçümü: `box_created`, `share_clicked`, `memory_submitted`, `create_from_success`, `email_verified`, `box_opened`. İçerik, ses, e-posta, özel token, tam kişisel URL event payload'ına eklenmez. Gerekli cookie/analytics izinleri doğrulanır.
 - [ ] Paylaşım önizlemesi gerçek X ve mobil WhatsApp tarayıcılarında test edilir. Özellikle X in-app browser mikrofon izinleri test edilir; kayıt desteklenmiyorsa harici tarayıcıya geçiş önerilir.
 
 ### 10.1 Canlı istatistikler
@@ -751,12 +751,12 @@ Native mobil uygulama, ücretli sistem, sosyal ağ/takip/sohbet, herkesin hatır
 - [x] Gerçek aggregate istatistikler, polling/cache ve tutarlılık testleri.
 
 ### Faz 6 — Paylaşım, güvenlik, yönetici ve reklam
-- [ ] X paylaşım metni, OG görseli, native share/kopyalama.
+- [x] X paylaşım metni, OG görseli, native share/kopyalama. (6d: site geneli + kutuya özel OG/X kartı, WhatsApp.)
 - [ ] Rate limit, bot koruması, içerik kuralları, şikâyet ve moderasyon süreci. (6a: kalıcı rate limit, Turnstile, kutu başı sınırlar, link kuralı, herkese açık şikâyet, CSP ✅; 6b: otomatik risk işaretleme (telefon/e-posta/IBAN/tehdit) + moderasyon kuyruğu ✅; küfür listesi ürün sahibi onayıyla genişletilecek.)
 - [x] Gizlilik, şartlar, destek ve veri silme mekanizması. (Faz 6c: yasal sayfalar, kendi kendine silme yolları, 90 günlük saklama + otomatik silme + uyarı e-postası.)
 - [ ] Analytics tercihi, kota ve maliyet alarmları; kritik hatalarda kişisel veri loglama yok.
 - [x] Kapsamlı admin paneli, MFA/RBAC/audit; moderasyon ve operasyon akışları. (6b: davetli hesap + scrypt + zorunlu TOTP, roller, şikâyet kuyruğu, gerekçeli içerik görüntüleme, karantina, kutu işlemleri, durdurma anahtarları, audit. Maliyet/kota paneli dış servisler bağlanınca.)
-- [ ] AdSense sadece izinli iki sayfa; feature flag, consent ve onay kontrolü. Onay bekleniyorsa reklamsız çalışır.
+- [ ] AdSense sadece izinli iki sayfa; feature flag, consent ve onay kontrolü. Onay bekleniyorsa reklamsız çalışır. (6d: bayrak, ana sayfa slotu, CSP, ads.txt, gizlilik metni hazır; hesap onayı, CMP yapılandırması, içeriksiz /submitted sayfası ve gerçek yerleşim testi onay sonrası.)
 - [ ] Production/preview ortam ayrımı ve domain/e-posta sağlayıcısı ayarlarının belgelenmesi.
 
 ### Faz 7 — Yayın öncesi ve lansman

@@ -13,13 +13,14 @@ export type LegalSection = { id: string; title: string; blocks: LegalBlock[] };
 export type LegalDoc = { title: string; intro: string; sections: LegalSection[] };
 export type LegalSlug = "privacy" | "terms" | "community-guidelines" | "contact";
 
-type Facts = { controller: string; email: string; deleteDay: string; unlockDay: string };
+type Facts = { controller: string; email: string; deleteDay: string; unlockDay: string; ads: boolean };
 
 function facts(locale: Locale, info: LegalInfo, unlockAt: string, deleteAt: string): Facts {
   const day = (iso: string) =>
     new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "tr-TR", { dateStyle: "long", timeZone: "Europe/Istanbul" }).format(new Date(iso));
   const pending = locale === "en" ? "[to be announced before launch]" : "[yayından önce açıklanacak]";
   return {
+    ads: info.ads,
     controller: info.controller ?? pending,
     email: info.email ?? pending,
     unlockDay: day(unlockAt),
@@ -76,6 +77,7 @@ const TR: Record<LegalSlug, (f: Facts) => LegalDoc> = {
               "Kötüye kullanımı sınırlamak için IP adresinden gizli bir anahtarla üretilmiş tek yönlü bir özet; ham IP adresini veritabanında saklamıyoruz. Bu özetler en geç 1 gün sonra silinir.",
               "Barındırma sağlayıcısının standart istek kayıtları (IP adresi, zaman, istenen sayfa); sağlayıcının kısa saklama süresine tabidir.",
               "Şikâyet ederken seçtiğin neden ve yazdığın açıklama. Herkese açık sayfadan şikâyet edenlerin adresi saklanmaz.",
+              "Siteyi geliştirmek için yalnız günlük toplam sayılar: oluşturulan kutu, bırakılan hatıra, doğrulanan e-posta, ilk kez açılan kutu ve paylaşım düğmelerine (X, WhatsApp, kopyala) tıklama sayısı. Bu sayılar kim olduğun, hangi kutu ya da hangi bağlantı bilgisini içermez; çerez veya dış analiz servisi kullanılmaz.",
             ],
           },
         ],
@@ -121,9 +123,16 @@ const TR: Record<LegalSlug, (f: Facts) => LegalDoc> = {
               "Resend: e-posta gönderimi (yalnız e-posta verdiysen).",
               "Cloudflare Turnstile: bot doğrulaması; tarayıcı bilgileri ve IP adresi Cloudflare'e iletilir.",
               "Google / YouTube: site içi şarkı aramasında yazdığın arama metni YouTube'a gönderilir (biz saklamayız). ♪ düğmesine basarsan arka plan müziği YouTube'un gizlilik odaklı (youtube-nocookie) oynatıcısıyla yüklenir; basmazsan YouTube'a hiçbir istek gitmez.",
+              ...(f.ads
+                ? [
+                    "Google AdSense: yalnız ana sayfadaki reklam alanında. Google reklam göstermek için çerez ve cihaz bilgisi kullanabilir; bunun için Google'ın rıza ekranı gösterilir. Hatıraların, bağlantıların, e-postan veya kutu bilgilerin reklam sağlayıcısına hiçbir zaman gönderilmez.",
+                  ]
+                : []),
             ],
           },
-          "Verilerini satmıyoruz ve reklam amacıyla kimseyle paylaşmıyoruz.",
+          f.ads
+            ? "Verilerini satmıyoruz. Reklam yalnız ana sayfada gösterilir; kutu, hatıra, yasal ve yönetim sayfalarında reklam yoktur."
+            : "Verilerini satmıyoruz ve reklam amacıyla kimseyle paylaşmıyoruz.",
         ],
       },
       {
@@ -154,7 +163,9 @@ const TR: Record<LegalSlug, (f: Facts) => LegalDoc> = {
               "sk_h: bot doğrulamasını geçtiğini gösteren geçiş (30 dakika).",
             ],
           },
-          "Analiz veya reklam çerezi yoktur; bu yüzden ayrı bir çerez onayı istenmez.",
+          f.ads
+            ? "Analiz çerezi yoktur. Ana sayfadaki reklam alanı için Google AdSense kendi çerezlerini yalnız Google'ın rıza ekranında verdiğin izne göre kullanır; diğer sayfalarda reklam çerezi yoktur."
+            : "Analiz veya reklam çerezi yoktur; bu yüzden ayrı bir çerez onayı istenmez.",
         ],
       },
       {
@@ -380,6 +391,7 @@ const EN: Record<LegalSlug, (f: Facts) => LegalDoc> = {
               "To limit abuse, a one-way hash of your IP address made with a secret key; raw IP addresses are not stored in our database. These hashes are deleted within 1 day.",
               "Our hosting provider's standard request logs (IP address, time, requested page), kept for the provider's short retention period.",
               "When you report something: the reason and note you choose. The address of people reporting from a public page is not stored.",
+              "To improve the site, only daily totals: boxes created, memories left, emails verified, boxes opened for the first time and clicks on the share buttons (X, WhatsApp, copy). These totals contain nothing about who you are, which box or which link; no cookies or external analytics services are used.",
             ],
           },
         ],
@@ -425,9 +437,16 @@ const EN: Record<LegalSlug, (f: Facts) => LegalDoc> = {
               "Resend: sending emails (only if you added an email address).",
               "Cloudflare Turnstile: bot checks; browser signals and your IP address are sent to Cloudflare.",
               "Google / YouTube: when you use the song search, your search text is sent to YouTube (we don't store it). If you press the ♪ button, background music loads in YouTube's privacy-enhanced (youtube-nocookie) player; if you don't, no request goes to YouTube.",
+              ...(f.ads
+                ? [
+                    "Google AdSense: only in the ad space on the home page. Google may use cookies and device information to show ads, and shows its own consent screen for this. Your memories, links, email or box details are never sent to the ad provider.",
+                  ]
+                : []),
             ],
           },
-          "We don't sell your data or share it with anyone for advertising.",
+          f.ads
+            ? "We don't sell your data. Ads appear only on the home page; box, memory, legal and admin pages have no ads."
+            : "We don't sell your data or share it with anyone for advertising.",
         ],
       },
       {
@@ -458,7 +477,9 @@ const EN: Record<LegalSlug, (f: Facts) => LegalDoc> = {
               "sk_h: shows you passed the bot check (30 minutes).",
             ],
           },
-          "There are no analytics or advertising cookies, so no separate cookie consent is requested.",
+          f.ads
+            ? "There are no analytics cookies. For the ad space on the home page, Google AdSense uses its own cookies only as you allow in Google's consent screen; other pages have no ad cookies."
+            : "There are no analytics or advertising cookies, so no separate cookie consent is requested.",
         ],
       },
       {

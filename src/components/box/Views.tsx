@@ -36,6 +36,7 @@ import { xIntentUrl } from "@/components/share/ShareButtons";
 import { OwnerEmailCard, type OwnerEmailState } from "@/components/email/EmailViews";
 import { REPORT_DETAILS_MAX, REPORT_REASONS, type ReportReason } from "@/lib/validation/report";
 import { LegalText } from "@/components/legal/LegalText";
+import { track } from "@/lib/track";
 
 export const btnPrimary =
   "inline-flex min-h-14 items-center justify-center rounded-2xl bg-accent px-6 text-lg font-semibold text-night transition-transform enabled:hover:-translate-y-0.5 disabled:opacity-70";
@@ -55,7 +56,12 @@ export function CreatedView({ slug, publicUrl, secretUrl }: { slug: string; publ
       <Card className="flex flex-col gap-3">
         <h3 className="font-display text-xl text-cream">{dict.created.publicLinkTitle}</h3>
         <p className="text-sm text-muted">{dict.created.publicLinkBody}</p>
-        <CopyField id="public-link" label={dict.created.publicLinkTitle} value={publicUrl} />
+        <CopyField
+          id="public-link"
+          label={dict.created.publicLinkTitle}
+          value={publicUrl}
+          onCopied={() => track({ event: "share_clicked", channel: "copy" })}
+        />
         <ShareButtons publicUrl={publicUrl} text={dict.share.ownerText} />
       </Card>
       <Card className="flex flex-col gap-3 border-warm/70">
@@ -526,7 +532,7 @@ export function SubmittedView({ slug, editUrl, remaining }: { slug: string; edit
           {dict.publicBox.editCta}
         </Link>
       </Card>
-      <Link href="/create" className={btnPrimary}>
+      <Link href="/create" onClick={() => track({ event: "create_from_success" })} className={btnPrimary}>
         {dict.submitted.cta}
       </Link>
     </div>
@@ -731,7 +737,12 @@ export function OwnerPendingView({
       </Card>
       <Card className="flex flex-col gap-3">
         <h2 className="font-display text-xl text-cream">{dict.owner.shareAgain}</h2>
-        <CopyField id="owner-public-link" label={dict.owner.shareAgain} value={publicUrl} />
+        <CopyField
+          id="owner-public-link"
+          label={dict.owner.shareAgain}
+          value={publicUrl}
+          onCopied={() => track({ event: "share_clicked", channel: "copy" })}
+        />
         <ShareButtons publicUrl={publicUrl} text={dict.share.ownerText} />
       </Card>
       {email !== undefined ? <OwnerEmailCard slug={slug} initial={email} /> : null}
@@ -1069,7 +1080,7 @@ function StatShareCard({ count, siteUrl }: { count: number; siteUrl: string }) {
     <Card className="flex flex-col gap-3">
       <h2 className="font-display text-xl text-cream">{t.statTitle}</h2>
       <p className="text-sm text-muted">{t.statNote}</p>
-      <a href={href} target="_blank" rel="noopener noreferrer" className={btnQuiet}>
+      <a href={href} target="_blank" rel="noopener noreferrer" onClick={() => track({ event: "share_clicked", channel: "stat" })} className={btnQuiet}>
         {dict.created.shareX}
       </a>
     </Card>

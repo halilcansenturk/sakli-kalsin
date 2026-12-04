@@ -5,7 +5,20 @@ import { Check, Copy } from "lucide-react";
 import { useI18n } from "@/lib/i18n/client";
 
 /** Salt okunur bağlantı + kopyala düğmesi; sonuç ekran okuyucuya duyurulur. */
-export function CopyField({ id, label, value, tone = "default" }: { id: string; label: string; value: string; tone?: "default" | "secret" }) {
+export function CopyField({
+  id,
+  label,
+  value,
+  tone = "default",
+  onCopied,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  tone?: "default" | "secret";
+  /** Yalnız herkese açık bağlantılar için (ölçüm). Gizli bağlantıda kullanma. */
+  onCopied?: () => void;
+}) {
   const { dict } = useI18n();
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
 
@@ -13,6 +26,7 @@ export function CopyField({ id, label, value, tone = "default" }: { id: string; 
     try {
       await navigator.clipboard.writeText(value);
       setState("copied");
+      onCopied?.();
       window.setTimeout(() => setState("idle"), 2500);
     } catch {
       setState("failed");

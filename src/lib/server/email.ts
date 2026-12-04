@@ -1,4 +1,5 @@
 import "server-only";
+import { countEvent } from "./events";
 import { z } from "zod";
 import { isPastRetention } from "@/lib/campaign";
 import type { Locale } from "@/lib/i18n/config";
@@ -97,6 +98,7 @@ export async function verifyEmailToken(ctx: Ctx, token: unknown): Promise<{ stat
     ]);
     await cancelPending(q, t.box_id, ["verify"]);
     if (e.reminder_opt_in) await scheduleReminder(ctx, q, t.box_id, e.email_version);
+    await countEvent(ctx, "email_verified", "", q);
     return { status: "verified" as const };
   });
 }

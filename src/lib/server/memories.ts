@@ -1,4 +1,5 @@
 import "server-only";
+import { countEvent } from "./events";
 import { hasAnyContent, validateMemory, type MemoryData } from "@/lib/validation/memory";
 import { accepting, type Ctx } from "./context";
 import type { Queryable } from "./db";
@@ -193,6 +194,7 @@ export async function submitMemory(
         editsRemaining: MAX_EDITS,
       };
       await idemStore(ctx, idem, result, q);
+      await countEvent(ctx, "memory_submitted", "", q);
       return result;
     });
     await flushDeletions(ctx, [audio?.stagingPath, photo?.stagingPath].filter((x): x is string => !!x));
