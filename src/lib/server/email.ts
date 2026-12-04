@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { isPastRetention } from "@/lib/campaign";
 import type { Locale } from "@/lib/i18n/config";
 import { requireOwner, OWNER_SESSION_DAYS } from "./boxes";
 import { unlocked, type Ctx } from "./context";
@@ -128,7 +129,7 @@ export async function updateOwnerEmail(
 
     if (body.email !== undefined) {
       if (body.email === null || body.email === "") {
-        await cancelPending(q, box.id, ["verify", "recover", "unlock_reminder"]);
+        await cancelPending(q, box.id, ["verify", "recover", "unlock_reminder", "deletion_warning"]);
         await q.query("delete from box_emails where box_id = $1", [box.id]);
         return null;
       }
@@ -138,7 +139,7 @@ export async function updateOwnerEmail(
         await attachEmailOnCreate(ctx, q, box.id, email);
       } else if (cur.email !== email) {
         const version = cur.email_version + 1;
-        await cancelPending(q, box.id, ["verify", "recover", "unlock_reminder"]);
+        await cancelPending(q, box.id, ["verify", "recover", "unlock_reminder", "deletion_warning"]);
         await q.query(
           `update box_emails set email = $2, lookup_hash = $3, verified_at = null, email_version = $4, updated_at = $5
             where box_id = $1`,
@@ -155,7 +156,7 @@ export async function updateOwnerEmail(
     }
     if (typeof body.reminderOptIn === "boolean" && body.reminderOptIn !== e.reminder_opt_in) {
       await q.query("update box_emails set reminder_opt_in = $2, updated_at = $3 where box_id = $1", [box.id, body.reminderOptIn, ctx.now]);
-      if (!body.reminderOptIn) await cancelPending(q, box.id, ["unlock_reminder"]);
+      if (!body.reminderOptIn) await cancelPending(q, box.id, ["unlock_reminder", "deletion_warning"]);
       else if (e.verified_at) await scheduleReminder(ctx, q, box.id, e.email_version);
     } else if (body.reminderOptIn !== undefined && typeof body.reminderOptIn !== "boolean") {
       throw new AppError("invalid_input", { reminderOptIn: "invalid" });
@@ -254,7 +255,7 @@ export async function unsubscribe(ctx: Ctx, boxId: unknown, version: unknown, si
   if (!safeEqual(sig, unsubSig(ctx, boxId, v))) throw new AppError("unauthorized");
   await ctx.db.tx(async (q) => {
     await q.query("update box_emails set reminder_opt_in = false, updated_at = $2 where box_id = $1", [boxId, ctx.now]);
-    await cancelPending(q, boxId, ["unlock_reminder"]);
+    await cancelPending(q, boxId, ["unlock_reminder", "deletion_warning"]);
   });
 }
 
@@ -273,7 +274,7 @@ export async function suppressAddress(ctx: Ctx, email: string, reason: "bounce" 
       "update box_emails set reminder_opt_in = false, updated_at = $2 where lookup_hash = $1 returning box_id",
       [h, ctx.now],
     );
-    for (const b of boxes) await cancelPending(q, b.box_id, ["verify", "recover", "unlock_reminder"]);
+    for (const b of boxes) await cancelPending(q, b.box_id, ["verify", "recover", "unlock_reminder", "deletion_warning"]);
   });
 }
 
@@ -281,7 +282,7 @@ export async function suppressAddress(ctx: Ctx, email: string, reason: "bounce" 
 /* Gönderim döngüsü (cron)                                              */
 /* ------------------------------------------------------------------ */
 
-type Job = { id: string; box_id: string; kind: "verify" | "recover" | "unlock_reminder"; email_version: number; attempts: number };
+type Job = { id: string; box_id: string; kind: "verify" | "recover" | "unlock_reminder" | "deletion_warning"; email_version: number; attempts: number };
 
 export type OutboxResult = { claimed: number; sent: number; cancelled: number; retried: number; failed: number; notConfigured: boolean };
 
@@ -343,13 +344,22 @@ async function sendJob(ctx: Ctx, job: Job): Promise<"sent" | "cancelled" | "retr
     return cancel();
   }
 
+  // Silme uyarısı: yalnız hatırlatma izni olan doğrulanmış adres, yalnız silinmeden önce.
+  if (job.kind === "deletion_warning" && (!row.verified_at || !row.reminder_opt_in || isPastRetention(ctx.campaign, ctx.now.getTime()))) {
+    return cancel();
+  }
+
   const base = `${ctx.siteUrl}/${row.locale}`;
   let content: templates.MailContent;
   const headers: Record<string, string> = {};
-  if (job.kind === "unlock_reminder") {
+  if (job.kind === "unlock_reminder" || job.kind === "deletion_warning") {
     const unsub = `${ctx.siteUrl}/api/email/unsubscribe?b=${row.box_id}&v=${row.email_version}&s=${unsubSig(ctx, row.box_id, row.email_version)}`;
     const page = `${base}/unsubscribe?b=${row.box_id}&v=${row.email_version}&s=${unsubSig(ctx, row.box_id, row.email_version)}`;
-    content = templates.unlockReminder(row.locale, `${base}/box/${row.public_slug}`, page);
+    const boxUrl = `${base}/box/${row.public_slug}`;
+    content =
+      job.kind === "unlock_reminder"
+        ? templates.unlockReminder(row.locale, boxUrl, page)
+        : templates.deletionWarning(row.locale, boxUrl, ctx.campaign.deleteAt, page);
     headers["List-Unsubscribe"] = `<${unsub}>`;
     headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click";
   } else {

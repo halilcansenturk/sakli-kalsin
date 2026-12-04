@@ -3,13 +3,15 @@ import { requestContext } from "@/lib/server/context";
 import { assertCron } from "@/lib/server/cron";
 import { heartbeat, processOutbox } from "@/lib/server/email";
 import { handle, json } from "@/lib/server/http";
+import { scheduleDeletionWarnings } from "@/lib/server/retention";
 
-/** E-posta kuyruğunu işler (doğrulama, kurtarma, açılış hatırlatması). Tekrar çağrı güvenlidir. */
+/** E-posta kuyruğunu işler (doğrulama, kurtarma, açılış hatırlatması, silme uyarısı). Tekrar çağrı güvenlidir. */
 async function run(req: NextRequest) {
   return handle(async () => {
     assertCron(req);
     const ctx = await requestContext();
-    const r = await processOutbox(ctx, 100);
+    const deletionWarnings = await scheduleDeletionWarnings(ctx);
+    const r = { deletionWarnings, ...(await processOutbox(ctx, 100)) };
     await heartbeat(ctx, "reminders", JSON.stringify(r));
     return json(r);
   });

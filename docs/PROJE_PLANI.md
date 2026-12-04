@@ -97,7 +97,7 @@ Amaç: Kullanıcı siteyi açtığında 5 saniyede ne yapacağını anlasın.
 - [ ] Birincil buton: `Hatıra kutumu oluştur`.
 - [ ] Kısa açıklama: `Ücretsiz. Üyelik gerekmez.`
 - [ ] Nasıl çalışır? Oluştur, paylaş, 1 Ocak'ta aç.
-- [ ] Gizlilik, kullanım koşulları, içerik kuralları ve iletişim bağlantıları.
+- [x] Gizlilik, kullanım koşulları, içerik kuralları ve iletişim bağlantıları. (Faz 6c: her sayfanın alt bilgisinde.)
 - [ ] Kampanya bitince uygun kapanış ekranı; yanlışlıkla aktif kutu oluşturma CTA'sı gösterilmesin.
 
 ### 3.2 Kutu oluşturma `/create`
@@ -189,7 +189,7 @@ Açılıştan sonra:
 - [x] `/admin`: yönetici giriş ve kapsamlı panel (Bölüm 11.1).
 - [ ] `/recover`: doğrulanmış e-posta ile erişim kurtarma. Yanıtlar kutu/e-posta varlığını dışarıya sızdırmamalı.
 - [ ] `/verify-email`: kısa ömürlü tek kullanımlık doğrulama akışı.
-- [ ] `/privacy`, `/terms`, `/community-guidelines`, `/contact`: gerçek veri işleme ve destek süreçlerini açıklayan sayfalar.
+- [x] `/privacy`, `/terms`, `/community-guidelines`, `/contact`: gerçek veri işleme ve destek süreçlerini açıklayan sayfalar. (Faz 6c; veri sorumlusu/destek adresi env ile, hukukçu incelemesi yayın öncesi.)
 - [ ] `404`, erişim reddi, süresi dolmuş bağlantı, silinmiş kutu, servis hatası ekranları.
 
 ## 4. Hatıra türleri ve doğrulama kuralları
@@ -676,7 +676,7 @@ Bu site anonim kullanıcı içeriği ve kişisel medya kabul edeceği için bu b
 - [ ] Şikâyet geldiğinde içerik/kutu karantinaya alınabilmeli. Uygunsuz içeriklerin kaçırılmayacağı garantisi verme. Acil veya yasa dışı içerik için uygulanacak destek prosedürü yayın öncesi belirlenmeli. Medya moderasyonu kapasitesi yeterli değilse ses/fotoğraf kabulünü sınırlandır veya geçici kapat.
 - [ ] KVKK ve ilgili diğer mevzuat (örneğin hedeflenen pazarlarda GDPR), veri sorumlusu, aydınlatma, hukuki dayanaklar, yurt dışı aktarım, saklama, ilgili kişi başvuruları ve çocuk kullanıcı riskleri açısından yayın öncesi değerlendirilmelidir. Hukuki metni uygulamanın gerçek veri akışına göre hazırlat; otomatik metni hukukçu incelemesi olmadan tam uyumlu kabul etme.
 - [ ] Gizlilik metninde e-posta, kullanıcı adı, mesaj, ses, fotoğraf, teknik loglar, servis sağlayıcılar, kullanım amaçları, saklama ve silme sürecini açıkça belirt.
-- [ ] Önerilen saklama kararı: 1 Ocak 2027'den sonra kutular en az 90 gün erişilebilir; sonrasındaki arşiv/silme politikasını yayın öncesi netleştir ve kullanıcıya baştan bildir. Süresiz saklama sözü verme. Kullanıcının silme hakkı her zaman kullanılabilir olmalı. Doğrulanmış e-posta olmadan erişim kaybında destek süreci güvenli ve veri ifşa etmeyecek şekilde tasarlanmalı.
+- [x] Önerilen saklama kararı (Faz 6c: ürün sahibi 90 gün + otomatik silme seçti; 31 Mart 2027 sonu): 1 Ocak 2027'den sonra kutular en az 90 gün erişilebilir; sonrasındaki arşiv/silme politikasını yayın öncesi netleştir ve kullanıcıya baştan bildir. Süresiz saklama sözü verme. Kullanıcının silme hakkı her zaman kullanılabilir olmalı. Doğrulanmış e-posta olmadan erişim kaybında destek süreci güvenli ve veri ifşa etmeyecek şekilde tasarlanmalı.
 - [ ] Depolama, egress, e-posta, database ve hosting maliyetlerini ölç. Kota veya bütçe sınırı yaklaşınca yeni medya kabulünü kontrollü durdur; mevcut kutuları okuyabilme önceliklidir. Ücretli planlara kendiliğinden geçme.
 
 ### 11.1 Kapsamlı yönetici paneli
@@ -753,7 +753,7 @@ Native mobil uygulama, ücretli sistem, sosyal ağ/takip/sohbet, herkesin hatır
 ### Faz 6 — Paylaşım, güvenlik, yönetici ve reklam
 - [ ] X paylaşım metni, OG görseli, native share/kopyalama.
 - [ ] Rate limit, bot koruması, içerik kuralları, şikâyet ve moderasyon süreci. (6a: kalıcı rate limit, Turnstile, kutu başı sınırlar, link kuralı, herkese açık şikâyet, CSP ✅; 6b: otomatik risk işaretleme (telefon/e-posta/IBAN/tehdit) + moderasyon kuyruğu ✅; küfür listesi ürün sahibi onayıyla genişletilecek.)
-- [ ] Gizlilik, şartlar, destek ve veri silme mekanizması.
+- [x] Gizlilik, şartlar, destek ve veri silme mekanizması. (Faz 6c: yasal sayfalar, kendi kendine silme yolları, 90 günlük saklama + otomatik silme + uyarı e-postası.)
 - [ ] Analytics tercihi, kota ve maliyet alarmları; kritik hatalarda kişisel veri loglama yok.
 - [x] Kapsamlı admin paneli, MFA/RBAC/audit; moderasyon ve operasyon akışları. (6b: davetli hesap + scrypt + zorunlu TOTP, roller, şikâyet kuyruğu, gerekçeli içerik görüntüleme, karantina, kutu işlemleri, durdurma anahtarları, audit. Maliyet/kota paneli dış servisler bağlanınca.)
 - [ ] AdSense sadece izinli iki sayfa; feature flag, consent ve onay kontrolü. Onay bekleniyorsa reklamsız çalışır.

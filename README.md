@@ -14,7 +14,7 @@
 | 3 — Şarkı ve özel medya | ✅ Tamamlandı (gerçek YouTube anahtarıyla arama testi bekliyor) |
 | 4 — E-posta ve zamanlama | ✅ Kod tamam (Resend hesabı/alan adı ve cron kurulumu bekliyor; gerçek gönderim yapılmadı) |
 | 5 — Açılış, herkese açma, ZIP, istatistik | ✅ Tamamlandı (herkese açık sayfadan şikâyet Faz 6'ya bırakıldı) |
-| 6 — Paylaşım, güvenlik, yönetici, reklam | 🟡 6a güvenlik + 6b yönetici paneli tamam; yasal sayfalar, OG ve reklam sırada |
+| 6 — Paylaşım, güvenlik, yönetici, reklam | 🟡 6a güvenlik, 6b yönetici paneli, 6c yasal sayfalar + saklama süresi tamam; OG/SEO ve reklam sırada |
 | 7 | Bekliyor |
 
 **Çalışanlar:** kutu oluşturma (iki bağlantı), public hatıra sayfası, yazı + şarkı bağlantısı gönderimi,
@@ -202,6 +202,38 @@ bir zamanlayıcı gerekir (karar ürün sahibinde). Son çalışmalar `cron_hear
 
 `/dev/index` — kutu oluşturuldu, hatıra bırakma, gönderildi, sahip paneli, kapalı kutu ekranları.
 Tüm veriler **MOCK** etiketli örnektir; production build'de bu sayfalar 404 döner.
+
+## Yasal sayfalar ve saklama süresi (Faz 6c)
+
+- **Sayfalar** (TR/EN, statik): `/privacy` (KVKK aydınlatma metni), `/terms`, `/community-guidelines`,
+  `/contact` (destek ve veri silme). İçerik `lib/legal/content.ts` içinde, uygulamanın **gerçek** veri
+  akışına göre yazıldı: toplanan alanlar, kim neyi ne zaman görür, sağlayıcılar (Vercel, Supabase, Resend,
+  Cloudflare Turnstile, Google/YouTube), çerezler (`sk_v`, `sk_o_…`, `sk_e_…`, `sk_h` ve süreleri), saklama,
+  haklar ve kendi kendine silme yolları. Kod değişirse ilgili cümle de güncellenmeli; testler tarih,
+  yaş, çerez adları ve düğme etiketlerinin kodla uyumunu kontrol eder.
+- **Veri sorumlusu ve destek adresi** koda yazılmaz: `LEGAL_CONTROLLER_NAME`, `SUPPORT_EMAIL`. Boşsa
+  sayfalar açıkça "[yayından önce açıklanacak]" yazar.
+- **Hukuki inceleme gerekir**: metinler bir taslaktır; yayından önce bir hukukçuya okutulmalı (KVKK
+  hukuki sebepler, yurt dışı aktarım, yedek süresi ifadesi). "En geç 30 gün" yedek ifadesi seçilecek
+  Supabase planının yedek süresiyle doğrulanmalı.
+- **Yaş sınırı**: 16 (ürün kararı). Kutu oluşturma ve hatıra formunda bağlantılı onay cümlesi var.
+- **Saklama** (ürün kararı): kutular açılıştan sonra **90 gün** kalır; 31 Mart 2027 sonunda (1 Nisan
+  00.00 TSİ) temizlik cron'u kutuları, hatıraları, e-postaları ve medyayı parça parça kalıcı olarak siler
+  (sahibin "kutumu sil" yolu). Silmeden 14 gün önce doğrulanmış ve hatırlatma izinli adreslere tek uyarı
+  e-postası gider (hatırlatmayı kapatınca bu da iptal olur). Sahip panelindeki ZIP kartı silme tarihini
+  gösterir; yönetici panosunda da görünür.
+- Alt bilgide dört yasal bağlantı her sayfada.
+- Düzeltme: 6a'daki CSP `frame-src` ana sayfadaki ♪ müzik oynatıcısını (youtube-nocookie) engelliyordu;
+  izin eklendi.
+
+## Test sonuçları (Faz 6c, 4 Aralık 2026)
+
+- `lint` ✅ · `typecheck` ✅ · `test` ✅ 137/137 (3 saklama + 5 yasal metin testi eklendi) · `build` ✅
+- Saklama testleri: tarih = açılış + 90 gün; 15 gün kala uyarı yok, 13 gün kala yalnız doğrulanmış ve
+  izinli adrese tek uyarı (tekrar çağrıda yok); silme anından 1 ms önce dokunulmaz, sonra tüm kutu,
+  hatıra, e-posta ve kuyruk kayıtları silinir.
+- Tarayıcı: dört sayfa TR/EN açıldı, içindekiler ve alt bilgi bağlantıları çalışıyor, oluşturma formundaki
+  bağlantılar doğru sayfalara gidiyor, ♪ müzik CSP ihlali olmadan yükleniyor.
 
 ## Yönetici paneli (Faz 6b)
 

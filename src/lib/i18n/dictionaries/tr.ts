@@ -70,7 +70,7 @@ const tr = {
     unlockValue: "1 Ocak 2027, 00.00 (TSİ) — değiştirilemez",
     submit: "Kutumu oluştur",
     submitting: "Oluşturuluyor…",
-    legal: "Kutu oluşturarak kullanım koşullarını ve gizlilik metnini kabul etmiş olursun. Pazarlama e-postası göndermiyoruz.",
+    legal: "Kutu oluşturarak en az 16 yaşında olduğunu, {terms} ve {privacy} kabul ettiğini onaylarsın. Pazarlama e-postası göndermiyoruz.",
     errors: {
       nameRequired: "Bir isim yazmalısın.",
       nameTooLong: "İsim en fazla 40 karakter olabilir.",
@@ -105,6 +105,7 @@ const tr = {
     consentHint: "İsteğe bağlı. İzin vermesen de hatıran gönderilir ve özel kalır.",
     privacyNote:
       "Hatıran 1 Ocak 2027'ye kadar kutu sahibine bile görünmez. Açılıştan sonra yalnızca o görür; izin verdiysen herkese açabilir.",
+    legal: "Hatıra bırakarak en az 16 yaşında olduğunu, {terms} ve {guidelines} kabul ettiğini onaylarsın. Bilgilerinin nasıl işlendiğini anlatan {privacy} okuyabilirsin.",
     submit: "Hatıramı bırak",
     atLeastOne: "Bir mektup yaz, bir şarkı, ses kaydı ya da fotoğraf ekle.",
     submitting: "Bırakılıyor…",
@@ -388,6 +389,7 @@ const tr = {
     body: "Yazılar, şarkı bağlantıları, ses kayıtları ve fotoğraflar tek dosyada. Ücretsiz.",
     button: "ZIP olarak indir",
     note: "İndirilen dosya cihazında kalır ve geri alınamaz; paylaşırken dikkat et.",
+    retention: "Kutun {date} gününün sonunda sitemizden kalıcı olarak silinecek. Hatıraları saklamak istiyorsan o tarihe kadar ZIP'i indir.",
   },
   publicMemories: {
     title: "{name} için bırakılan hatıralar",
@@ -431,6 +433,19 @@ const tr = {
       "",
       "Zamanı geldiğinde açacağım. 🤎",
     ].join("\n"),
+  },
+  legal: {
+    updated: "Son güncelleme: {date}",
+    toc: "İçindekiler",
+    other: "Diğer metinler",
+    footer: "Yasal bağlantılar",
+    links: {
+      privacy: "Gizlilik",
+      terms: "Kullanım koşulları",
+      "community-guidelines": "Topluluk kuralları",
+      contact: "Destek ve veri silme",
+    },
+    inline: { terms: "kullanım koşullarını", privacy: "gizlilik metnini", guidelines: "topluluk kurallarını" },
   },
   dev: {
     banner: "MOCK — Geliştirme önizlemesi. Bu ekrandaki veriler örnektir, gerçek değildir ve production'da bu sayfa yoktur.",

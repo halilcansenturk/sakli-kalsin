@@ -85,6 +85,7 @@ export default async function DevScreen({ params }: PageProps<"/[lang]/dev/[scre
           sharing={{ visibility: "private", consentCount: 1 }}
           publicUrl={MOCK.publicUrl}
           siteUrl="https://example.invalid"
+          deleteAt="2027-03-31T21:00:00.000Z"
         />
       ) : null}
       {s === "closed" ? (

@@ -27,7 +27,8 @@ const csp = [
   "media-src 'self' blob:",
   "font-src 'self'",
   `connect-src 'self' ${TURNSTILE}${storageOrigin ? ` ${storageOrigin}` : ""}${isDev ? " ws:" : ""}`,
-  `frame-src ${TURNSTILE}`,
+  // Arka plan müziği (♪ düğmesi) youtube-nocookie gömülü oynatıcısıyla çalar.
+  `frame-src ${TURNSTILE} https://www.youtube-nocookie.com`,
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",

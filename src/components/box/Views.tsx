@@ -35,6 +35,7 @@ import { OpeningCeremony, ReplayOpeningButton, useOpeningCeremony } from "./Open
 import { xIntentUrl } from "@/components/share/ShareButtons";
 import { OwnerEmailCard, type OwnerEmailState } from "@/components/email/EmailViews";
 import { REPORT_DETAILS_MAX, REPORT_REASONS, type ReportReason } from "@/lib/validation/report";
+import { LegalText } from "@/components/legal/LegalText";
 
 export const btnPrimary =
   "inline-flex min-h-14 items-center justify-center rounded-2xl bg-accent px-6 text-lg font-semibold text-night transition-transform enabled:hover:-translate-y-0.5 disabled:opacity-70";
@@ -489,6 +490,7 @@ export function PublicBoxView({
               <Lock className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
               {dict.publicBox.privacyNote}
             </p>
+            <LegalText text={dict.publicBox.legal} className="text-xs leading-relaxed text-muted" />
             <button type="submit" disabled={busy} className={btnPrimary}>
               {phase === "uploading" ? dict.publicBox.uploading : busy ? dict.publicBox.submitting : dict.publicBox.submit}
             </button>
@@ -768,6 +770,7 @@ export function OwnerOpenedView({
   sharing,
   publicUrl,
   siteUrl,
+  deleteAt,
 }: {
   slug: string;
   memories: OwnerMemory[];
@@ -777,6 +780,8 @@ export function OwnerOpenedView({
   sharing: Sharing;
   publicUrl: string;
   siteUrl: string;
+  /** Saklama sonu: kutunun kalıcı olarak silineceği an (UTC ISO). */
+  deleteAt: string;
 }) {
   const { dict, locale } = useI18n();
   const [memories, setMemories] = useState(initial);
@@ -856,7 +861,7 @@ export function OwnerOpenedView({
       </p>
       {total > 0 ? <StatShareCard count={total} siteUrl={siteUrl} /> : null}
       <PublicShareCard slug={slug} initial={sharing} publicUrl={`${publicUrl}/memories`} />
-      {total > 0 ? <ExportCard slug={slug} /> : null}
+      {total > 0 ? <ExportCard slug={slug} deleteAt={deleteAt} /> : null}
       {email !== undefined ? <OwnerEmailCard slug={slug} initial={email} /> : null}
       <OwnerControls slug={slug} accepting={false} allowToggle={false} />
     </div>
@@ -1136,13 +1141,19 @@ function PublicShareCard({ slug, initial, publicUrl }: { slug: string; initial: 
   );
 }
 
-function ExportCard({ slug }: { slug: string }) {
-  const { dict } = useI18n();
+function ExportCard({ slug, deleteAt }: { slug: string; deleteAt: string }) {
+  const { dict, locale } = useI18n();
   const t = dict.exportZip;
+  const deleteDate = new Intl.DateTimeFormat(intlLocale[locale], { dateStyle: "long", timeZone: "Europe/Istanbul" }).format(
+    new Date(Date.parse(deleteAt) - 1),
+  );
   return (
     <Card className="flex flex-col gap-3">
       <h2 className="font-display text-xl text-cream">{t.title}</h2>
       <p className="text-sm text-muted">{t.body}</p>
+      <p className="rounded-2xl border border-accent/40 bg-accent/10 px-4 py-3 text-sm text-cream">
+        {format(t.retention, { date: deleteDate })}
+      </p>
       {/* Düz bağlantı: tarayıcı dosyayı akış halinde indirir; çerez yalnız aynı site isteklerinde gider. */}
       <a href={`/api/owner/export?slug=${encodeURIComponent(slug)}`} download className={`${btnPrimary} gap-2`}>
         <Download className="h-4 w-4" aria-hidden />

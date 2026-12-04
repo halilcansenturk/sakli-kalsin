@@ -8,6 +8,7 @@ import { apiMessage, newIdemKey } from "@/lib/api-client";
 import { apiHuman } from "@/lib/human";
 import { TextField } from "@/components/ui/Field";
 import { CreatedView } from "@/components/box/Views";
+import { LegalText } from "@/components/legal/LegalText";
 
 type Errors = Partial<Record<"displayName" | "email", CreateBoxErrorCode>>;
 
@@ -111,7 +112,7 @@ export function CreateBoxForm() {
         <p className="text-sm font-semibold text-cream">{dict.create.unlockLabel}</p>
         <p className="text-sm text-muted">{dict.create.unlockValue}</p>
       </div>
-      <p className="text-xs leading-relaxed text-muted">{dict.create.legal}</p>
+      <LegalText text={dict.create.legal} className="text-xs leading-relaxed text-muted" />
       <button
         type="submit"
         disabled={busy}

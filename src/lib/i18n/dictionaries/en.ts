@@ -72,7 +72,7 @@ const en: Dictionary = {
     unlockValue: "1 January 2027, 00:00 (Turkey time) — fixed",
     submit: "Create my box",
     submitting: "Creating…",
-    legal: "By creating a box you accept the terms of use and privacy notice. We don't send marketing emails.",
+    legal: "By creating a box you confirm you are at least 16 and accept the {terms} and {privacy}. We don't send marketing emails.",
     errors: {
       nameRequired: "Please enter a name.",
       nameTooLong: "The name can be at most 40 characters.",
@@ -107,6 +107,7 @@ const en: Dictionary = {
     consentHint: "Optional. Without it your memory is still sent and stays private.",
     privacyNote:
       "Your memory stays hidden until 1 January 2027, even from the box owner. After that only they can see it; with your permission they may make it public.",
+    legal: "By leaving a memory you confirm you are at least 16 and accept the {terms} and {guidelines}. Read how your data is handled in the {privacy}.",
     submit: "Leave my memory",
     atLeastOne: "Write a letter, or add a song, voice note or photo.",
     uploading: "Uploading files…",
@@ -389,6 +390,7 @@ const en: Dictionary = {
     body: "Letters, song links, voice recordings and photos in one file. Free.",
     button: "Download as ZIP",
     note: "The downloaded file stays on your device and can't be taken back; share it carefully.",
+    retention: "Your box will be permanently deleted from our site at the end of {date}. To keep your memories, download the ZIP before then.",
   },
   publicMemories: {
     title: "Memories left for {name}",
@@ -432,6 +434,19 @@ const en: Dictionary = {
       "",
       "I'll open it when the time comes. 🤎",
     ].join("\n"),
+  },
+  legal: {
+    updated: "Last updated: {date}",
+    toc: "Contents",
+    other: "Other documents",
+    footer: "Legal links",
+    links: {
+      privacy: "Privacy",
+      terms: "Terms of use",
+      "community-guidelines": "Community guidelines",
+      contact: "Support and data deletion",
+    },
+    inline: { terms: "terms of use", privacy: "privacy notice", guidelines: "community guidelines" },
   },
   dev: {
     banner: "MOCK — Development preview. The data on this screen is sample data, not real, and this page doesn't exist in production.",

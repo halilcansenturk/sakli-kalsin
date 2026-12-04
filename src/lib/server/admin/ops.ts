@@ -36,7 +36,7 @@ const PAGE = 30;
 /* ---------------- Dashboard ---------------- */
 
 export type Dashboard = {
-  campaign: { key: string; unlockAt: string; accepting: boolean; unlocked: boolean };
+  campaign: { key: string; unlockAt: string; deleteAt: string; accepting: boolean; unlocked: boolean };
   boxes: { total: number; active: number; suspended: number; public: number; closed: number };
   memories: { active: number; quarantined: number; deleted: number; message: number; song: number; audio: number; photo: number; edits: number; audioMinutes: number };
   daily: { day: string; boxes: number; memories: number }[];
@@ -116,7 +116,7 @@ export async function getDashboard(ctx: Ctx, admin: Admin): Promise<Dashboard> {
   const hb = await q.query<{ job: string; last_run_at: Date; last_result: string | null }>("select job, last_run_at, last_result from cron_heartbeats order by job");
   const [adm] = await q.query<{ n: number }>("select count(*)::int as n from admin_users where disabled_at is null");
   return {
-    campaign: { key: ctx.campaign.key, unlockAt: ctx.campaign.unlockAt, accepting: accepting(ctx), unlocked: unlocked(ctx) },
+    campaign: { key: ctx.campaign.key, unlockAt: ctx.campaign.unlockAt, deleteAt: ctx.campaign.deleteAt, accepting: accepting(ctx), unlocked: unlocked(ctx) },
     boxes: b,
     memories: { ...m, audioMinutes: Math.round(m.audio_ms / 6000) / 10 },
     daily,

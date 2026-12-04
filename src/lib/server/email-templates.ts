@@ -159,3 +159,41 @@ export function unlockReminder(locale: Locale, url: string, unsubscribeUrl: stri
         locale,
       );
 }
+
+/** Saklama süresi dolmadan önceki tek uyarı. `deleteAt` silinme anıdır; gösterilen gün bir önceki gündür. */
+export function deletionWarning(locale: Locale, url: string, deleteAt: string, unsubscribeUrl: string): MailContent {
+  const date = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "tr-TR", { dateStyle: "long", timeZone: "Europe/Istanbul" }).format(
+    new Date(Date.parse(deleteAt) - 1),
+  );
+  return locale === "en"
+    ? render(
+        {
+          subject: "Saklı Kalsın — Your memory box will be deleted soon",
+          preheader: `Download your memories before the end of ${date}.`,
+          paragraphs: [
+            `As promised when you created it, your memory box will be permanently deleted from our site at the end of ${date}.`,
+            "If you'd like to keep the letters, songs, voices and photos, open your box and download everything as a single ZIP file. It's free.",
+            "After that date we can't recover anything.",
+          ],
+          cta: "Open my box",
+          url,
+          footer: [`Don't want these notes? <a href="${esc(unsubscribeUrl)}" style="color:#c2ccd0;">Turn off reminders</a>`],
+        },
+        locale,
+      )
+    : render(
+        {
+          subject: "Saklı Kalsın — Hatıra kutun yakında silinecek",
+          preheader: `Hatıralarını ${date} sonuna kadar indir.`,
+          paragraphs: [
+            `Kutunu oluştururken söylediğimiz gibi, hatıra kutun ${date} gününün sonunda sitemizden kalıcı olarak silinecek.`,
+            "Yazıları, şarkıları, sesleri ve fotoğrafları saklamak istersen kutunu aç ve hepsini tek bir ZIP dosyası olarak indir. Ücretsiz.",
+            "Bu tarihten sonra hiçbir şeyi geri getiremeyiz.",
+          ],
+          cta: "Kutumu aç",
+          url,
+          footer: [`Bu notları almak istemiyor musun? <a href="${esc(unsubscribeUrl)}" style="color:#c2ccd0;">Hatırlatmaları kapat</a>`],
+        },
+        locale,
+      );
+}

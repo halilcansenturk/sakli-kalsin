@@ -40,10 +40,11 @@ export default function AdminHome() {
               <div className={grid}>
                 <Stat label="Kampanya" value={d.campaign.key} />
                 <Stat label="Açılış" value={dt.format(new Date(d.campaign.unlockAt))} />
+                <Stat label="Otomatik silme" value={dt.format(new Date(d.campaign.deleteAt))} />
                 <Stat label="Kabul" value={d.campaign.accepting ? "Açık" : "Kapalı"} />
                 <Stat label="Kilit" value={d.campaign.unlocked ? "Açıldı" : "Kilitli"} />
               </div>
-              <p className="mt-2 text-xs text-muted">Açılış/kapanış tarihi buradan değiştirilemez (kod yapılandırması).</p>
+              <p className="mt-2 text-xs text-muted">Açılış, kapanış ve silme tarihleri buradan değiştirilemez (kod yapılandırması). Silme, temizlik cron işinde parça parça yapılır.</p>
             </Section>
             <Section title="Kutular">
               <div className={grid}>

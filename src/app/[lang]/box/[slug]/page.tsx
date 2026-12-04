@@ -94,6 +94,7 @@ async function OwnerContent({
       sharing={sharing}
       publicUrl={publicUrl}
       siteUrl={siteUrl}
+      deleteAt={ctx.campaign.deleteAt}
     />
   );
 }
