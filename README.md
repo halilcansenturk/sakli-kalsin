@@ -14,8 +14,8 @@
 | 3 — Şarkı ve özel medya | ✅ Tamamlandı (gerçek YouTube anahtarıyla arama testi bekliyor) |
 | 4 — E-posta ve zamanlama | ✅ Kod tamam (Resend hesabı/alan adı ve cron kurulumu bekliyor; gerçek gönderim yapılmadı) |
 | 5 — Açılış, herkese açma, ZIP, istatistik | ✅ Tamamlandı (herkese açık sayfadan şikâyet Faz 6'ya bırakıldı) |
-| 6 — Paylaşım, güvenlik, yönetici, reklam | 🟡 6a–6d tamam (güvenlik, yönetici, yasal, paylaşım/ölçüm/reklam bayrağı); ortam belgeleri sırada |
-| 7 | Bekliyor |
+| 6 — Paylaşım, güvenlik, yönetici, reklam | ✅ Kod ve belgeler tamam (6a–6e). AdSense onayı, küfür listesi genişletme ve maliyet alarmları dış servislere bağlı |
+| 7 — Yayın öncesi ve lansman | 🟡 İzleme, sağlık kontrolü, kabul matrisi, kapasite ölçümü ve operasyon belgeleri tamam; cihaz testleri, dış servisler ve onaylı deploy bekliyor |
 
 **Çalışanlar:** kutu oluşturma (iki bağlantı), public hatıra sayfası, yazı + şarkı bağlantısı gönderimi,
 gizli düzenleme bağlantısı ve 5 düzenleme hakkı, sahip paneli (açılışa kadar yalnız sayılar), kabulü
@@ -94,6 +94,10 @@ ayarlayın (`.env.example` içinde de var; `next build` öncesinde kabukta tanı
 | `npm run check` | lint + typecheck + test |
 | `npm run build` | Production build |
 | `npm run db:migrate` | `DATABASE_URL` veritabanına migration uygular |
+| `npm run check:env` | Production/preview ortam değişkenlerini denetler (değer yazdırmaz) |
+| `npm run smoke [-- URL]` | Çalışan sitede yalnız okuyan duman testi |
+| `npm run load-test -- --url …` | Okuma uçlarına HTTP yük testi (uzak adres için `--confirm-remote`) |
+| `npm run test:capacity` | Açılış gecesi kapasite ölçümü (PGlite; normal testte atlanır) |
 
 ## Mimari notlar
 
@@ -202,6 +206,61 @@ bir zamanlayıcı gerekir (karar ürün sahibinde). Son çalışmalar `cron_hear
 
 `/dev/index` — kutu oluşturuldu, hatıra bırakma, gönderildi, sahip paneli, kapalı kutu ekranları.
 Tüm veriler **MOCK** etiketli örnektir; production build'de bu sayfalar 404 döner.
+
+## Yayın öncesi: izleme, kabul ve kapasite (Faz 7)
+
+- **Sağlık kontrolü:** `GET /api/health`. Veritabanına ulaşılamazsa 503 döner; zamanlayıcı gecikmişse ya da e-posta kapalıysa `degraded` döner. Sır ve kişisel veri döndürmez.
+- **Hata izleme:** `src/instrumentation.ts` beklenmeyen sunucu hatalarını iki yere yazar:
+  - Tek satır JSON log.
+  - `error_counts` tablosu (migration `0009`). Yönetim panelinde "Sunucu hataları (son 7 gün)" olarak görünür.
+  - Yol, başlık ve gövde kaydedilmez; token ve e-posta maskelenir. 30 günden eski kayıtları temizlik işi siler.
+- **Belgeler:**
+  - [`docs/KABUL_TESTLERI.md`](docs/KABUL_TESTLERI.md): T01–T50 senaryolarının hangi testle karşılandığı.
+  - [`docs/OPERASYON.md`](docs/OPERASYON.md): sağlık ve hata izleme, yedekleme, geri dönüş, acil durdurma anahtarları, 31 Aralık gecesi çalışma planı.
+- **Duman testi:** `npm run smoke [-- URL]`. Yalnız okur.
+- **Yük testi:** `npm run load-test`. Yalnız okuma uçlarına istek atar; uzak adres için `--confirm-remote` gerekir.
+- Zamanlayıcı uçlarında `maxDuration = 60` tanımlı (kapasite ölçümüne göre).
+
+### Kapasite ölçümü (4 Aralık 2026, `CAPACITY_BOXES=1000 CAPACITY_SEND_MS=150 npm run test:capacity`)
+
+Ölçüm PGlite üzerinde yapıldı. PGlite **tek bağlantılıdır**, bu yüzden sonuçlar alt sınır ve gerileme ölçüsüdür, production Postgres'in kapasitesini göstermez. E-posta sağlayıcısı taklit edildi: her gönderim 150 ms gecikmeli ve her 25. gönderim geçici hata veriyor.
+
+| Ölçüm | Sonuç |
+|---|---|
+| Kutu oluşturma (ortalama) | 2.9 ms |
+| Hatıra gönderimi (ortalama) | 4.0 ms |
+| Açılış anında 1000 sahip aynı anda (50 eşzamanlı) | p50 103 ms · p95 129 ms · toplam 2.4 sn |
+| 1000 hatırlatma (5 dakikada bir 100 iş) | 60 dakikada bitti; 42 geçici hata yeniden denendi; **her adrese tam 1 e-posta** |
+| Bir zamanlayıcı çağrısı (100 gönderim) | p95 15.8 sn |
+
+**Sonuç:** Kutular e-postadan bağımsız olarak tam vaktinde açılır. E-posta kuyruğu saatte yaklaşık 1000–1200 gönderim hızında boşalır. Daha fazla doğrulanmış adres olursa hatırlatmalar sırayla gecikir. Sağlayıcının günlük limiti ayrıca bir karar konusudur (bkz. `docs/OPERASYON.md` §5).
+
+## Test sonuçları (Faz 7, 4 Aralık 2026)
+
+- `npm run lint` temiz, `npm run typecheck` temiz.
+- `vitest`: 16 dosya, 158 test geçti. Kapasite dosyasındaki 3 test normal koşuda bilerek atlanır; ayrı koşuda 3/3 geçti.
+- `npm run build` başarılı.
+
+## Dağıtım ve ortamlar (Faz 6e)
+
+Production/preview ayrımı, ortam değişkenleri tablosu, Supabase, alan adı, Resend DNS kayıtları (SPF, DKIM, DMARC)
+ve webhook, Turnstile, zamanlayıcı seçenekleri, ilk yönetici kurulumu, sır yenileme ve yayın öncesi kontrol
+listesi [`docs/DEPLOY.md`](docs/DEPLOY.md) içindedir.
+
+```bash
+npm run check:env                                   # mevcut ortam
+npm run check:env -- --file .env.production.local   # Git dışı yerel dosya
+npm run check:env -- --target preview
+```
+
+Betik değer yazdırmaz, yalnız eksik ya da hatalı değişkenin adını ve nedenini gösterir. Hata varsa çıkış kodu 1 olur.
+Kurallar `scripts/env-rules.mjs` içindedir ve `src/tests/env-check.test.ts` ile test edilir.
+
+## Test sonuçları (Faz 6e, 4 Aralık 2026)
+
+- `npm run lint` temiz, `npm run typecheck` temiz.
+- `vitest`: 15 dosya, 152 test geçti (yeni: `env-check.test.ts`, 9 test).
+- `npm run build` başarılı.
 
 ## Paylaşım kartı, arama motoru, ölçüm ve reklam bayrağı (Faz 6d)
 

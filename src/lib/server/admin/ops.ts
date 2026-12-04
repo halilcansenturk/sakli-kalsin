@@ -1,5 +1,6 @@
 import "server-only";
 import { recentEvents } from "../events";
+import { recentErrors } from "../monitoring";
 import { campaignId, accepting, unlocked, type Ctx } from "../context";
 import { AppError } from "../errors";
 import { purgeBox } from "../boxes";
@@ -52,6 +53,8 @@ export type Dashboard = {
     deletionQueue: number;
     searchQuotaToday: number | null;
     heartbeats: { job: string; lastRunAt: string; lastResult: string | null }[];
+    /** Son 7 gün beklenmeyen sunucu hataları (rota kalıbı başına; kişisel veri yok). */
+    errors: { route: string; kind: string; count: number; lastAt: string; lastDigest: string | null }[];
     admins: number;
   };
   settings: Settings;
@@ -133,6 +136,7 @@ export async function getDashboard(ctx: Ctx, admin: Admin): Promise<Dashboard> {
       deletionQueue: del.n,
       searchQuotaToday: quota ? quota.used : null,
       heartbeats: hb.map((x) => ({ job: x.job, lastRunAt: new Date(x.last_run_at).toISOString(), lastResult: x.last_result })),
+      errors: await recentErrors(q, ctx.now),
       admins: adm.n,
     },
     settings: await getSettings(q),

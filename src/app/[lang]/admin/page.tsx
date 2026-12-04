@@ -150,7 +150,20 @@ export default function AdminHome() {
                   ))}
                 </ul>
               )}
-              <p className="mt-2 text-xs text-muted">Egress, veritabanı boyutu ve hata oranı barındırma panelinden izlenir (burada gerçek metrik yok).</p>
+              <h3 className="mt-4 text-sm font-semibold text-cream">Sunucu hataları (son 7 gün)</h3>
+              {d.system.errors.length === 0 ? (
+                <p className="text-sm text-muted">Kayıtlı beklenmeyen hata yok.</p>
+              ) : (
+                <ul className="mt-1 text-xs text-muted">
+                  {d.system.errors.map((x) => (
+                    <li key={`${x.route}-${x.kind}`}>
+                      <span className="text-cream">{x.route}</span> ({x.kind}) · {x.count} kez · son {dt.format(new Date(x.lastAt))}
+                      {x.lastDigest ? ` · özet ${x.lastDigest}` : ""}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="mt-2 text-xs text-muted">Egress ve veritabanı boyutu barındırma panelinden izlenir (burada gerçek metrik yok). Hata ayrıntısı sunucu loglarında özetle eşleşir.</p>
             </Section>
             <Section title="İşletme anahtarları">
               <SettingsCard initial={d.settings} canEdit={hasRole(admin, "super_admin")} />

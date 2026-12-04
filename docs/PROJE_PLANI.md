@@ -757,14 +757,14 @@ Native mobil uygulama, ücretli sistem, sosyal ağ/takip/sohbet, herkesin hatır
 - [ ] Analytics tercihi, kota ve maliyet alarmları; kritik hatalarda kişisel veri loglama yok.
 - [x] Kapsamlı admin paneli, MFA/RBAC/audit; moderasyon ve operasyon akışları. (6b: davetli hesap + scrypt + zorunlu TOTP, roller, şikâyet kuyruğu, gerekçeli içerik görüntüleme, karantina, kutu işlemleri, durdurma anahtarları, audit. Maliyet/kota paneli dış servisler bağlanınca.)
 - [ ] AdSense sadece izinli iki sayfa; feature flag, consent ve onay kontrolü. Onay bekleniyorsa reklamsız çalışır. (6d: bayrak, ana sayfa slotu, CSP, ads.txt, gizlilik metni hazır; hesap onayı, CMP yapılandırması, içeriksiz /submitted sayfası ve gerçek yerleşim testi onay sonrası.)
-- [ ] Production/preview ortam ayrımı ve domain/e-posta sağlayıcısı ayarlarının belgelenmesi.
+- [x] Production/preview ortam ayrımı ve domain/e-posta sağlayıcısı ayarlarının belgelenmesi. (Faz 6e: `docs/DEPLOY.md` + `npm run check:env` denetim betiği; zamanlayıcı ve barındırma planı kararı ürün sahibinde.)
 
 ### Faz 7 — Yayın öncesi ve lansman
-- [ ] Aşağıdaki kabul testlerinin tamamı.
-- [ ] 1 Ocak 2027 açılış yükü ve e-posta kuyruğu için kapasite testi. E-posta gecikse bile site çalışır.
+- [ ] Aşağıdaki kabul testlerinin tamamı. (Faz 7: `docs/KABUL_TESTLERI.md` matrisi; otomatik olanlar geçiyor, elle/cihaz ve dış servis gerektirenler işaretli.)
+- [ ] 1 Ocak 2027 açılış yükü ve e-posta kuyruğu için kapasite testi. E-posta gecikse bile site çalışır. (Faz 7: yerel ölçüm `npm run test:capacity` ✅; preview'da HTTP yük testi `npm run load-test` onay ve ortam bekliyor.)
 - [ ] Test kullanıcılarıyla X in-app browser, mobil Safari ve Android Chrome denemeleri.
 - [ ] Ücretli servis limitleri, domain/marka adı, hukuk ve içerik moderasyonu hazırlığının doğrulanması.
-- [ ] Sürüm ve migration geri dönüş planı, health check, hata izleme ve yedekleme.
+- [x] Sürüm ve migration geri dönüş planı, health check, hata izleme ve yedekleme. (Faz 7: `/api/health`, `onRequestError` + `error_counts` + panel, `docs/OPERASYON.md`; çalışma süresi izleyicisi ve geri yükleme provası dış adım.)
 - [ ] Kullanıcı onayıyla production deploy; X üzerinden ilk kampanya duyurusu.
 
 Önerilen hedef: Aralık ortasında temel akışın test edilebilir olması, 19 Aralık civarında lansman. Bu süre kesin taahhüt değil; güvenlik ve medya doğrulaması tamamlanmazsa ürün sahibine eksik ve riskleri bildir; özelliği sessizce çıkarmadan kontrollü açılış veya erteleme kararını al. Dört tür, iki dil, arama, düzenleme, arşiv ve admin ürün hedefi olarak korunur.

@@ -7,6 +7,7 @@ import { sweepStorage } from "@/lib/server/uploads";
 import { cleanupRateLimits } from "@/lib/server/rate-limit";
 import { cleanupAdmin } from "@/lib/server/admin/auth";
 import { purgeExpiredBoxes } from "@/lib/server/retention";
+import { cleanupErrors } from "@/lib/server/monitoring";
 
 /** Saklama süresi dolan kutular, süresi dolan yükleme yetkileri, sahipsiz medya, silme kuyruğu, eski token/oturum ve e-posta işleri. */
 async function run(req: NextRequest) {
@@ -21,10 +22,14 @@ async function run(req: NextRequest) {
     const ss = await ctx.db.query("delete from sender_sessions where expires_at < $1 or revoked_at < $1 returning id", [old]);
     const rateLimits = await cleanupRateLimits(ctx);
     await cleanupAdmin(ctx);
-    const r = { boxesDeleted: retention.deleted, boxesRemaining: retention.remaining, storageRemaining: storage.remaining, ...email, ownerSessions: s.length, senderSessions: ss.length, rateLimits };
+    const errors = await cleanupErrors(ctx.db, ctx.now);
+    const r = { boxesDeleted: retention.deleted, boxesRemaining: retention.remaining, storageRemaining: storage.remaining, ...email, ownerSessions: s.length, senderSessions: ss.length, rateLimits, errors };
     await heartbeat(ctx, "cleanup", JSON.stringify(r));
     return json(r);
   });
 }
 export const GET = run;
 export const POST = run;
+
+/** 100 e-posta sırayla ~15 sn sürebilir (Faz 7 kapasite ölçümü); platform varsayılanı daha kısa olabilir. */
+export const maxDuration = 60;

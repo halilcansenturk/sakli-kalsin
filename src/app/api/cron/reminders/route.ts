@@ -18,3 +18,6 @@ async function run(req: NextRequest) {
 }
 export const GET = run;
 export const POST = run;
+
+/** 100 e-posta sırayla ~15 sn sürebilir (Faz 7 kapasite ölçümü); platform varsayılanı daha kısa olabilir. */
+export const maxDuration = 60;

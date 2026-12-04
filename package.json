@@ -10,7 +10,11 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "check": "npm run lint && npm run typecheck && npm run test",
-    "db:migrate": "node scripts/migrate.mjs"
+    "db:migrate": "node scripts/migrate.mjs",
+    "check:env": "node scripts/check-env.mjs",
+    "test:capacity": "node -e \"process.env.CAPACITY='1';require('child_process').execSync('npx vitest run src/tests/capacity.bench.test.ts',{stdio:'inherit'})\"",
+    "smoke": "node scripts/smoke.mjs",
+    "load-test": "node scripts/load-test.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",
