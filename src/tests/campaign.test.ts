@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countdownParts, isAcceptingSubmissions, isUnlocked, resolveCampaign } from "@/lib/campaign";
+import { campaignPhase, countdownParts, isAcceptingSubmissions, isUnlocked, resolveCampaign } from "@/lib/campaign";
 
 describe("kampanya zamanı", () => {
   const c = resolveCampaign("new-year-2027", "production");
@@ -38,5 +38,15 @@ describe("kampanya zamanı", () => {
     const p = countdownParts(unlock, unlock - (2 * 86400 + 3 * 3600 + 4 * 60 + 5) * 1000);
     expect(p).toEqual({ days: 2, hours: 3, minutes: 4, seconds: 5, done: false });
     expect(countdownParts(unlock, unlock + 5000).done).toBe(true);
+  });
+
+  it("aşama: kapanışa kadar toplama, sonra açık, saklama sonunda bitti (sınırlar dahil)", () => {
+    const c = resolveCampaign("new-year-2027", "test");
+    const close = Date.parse(c.submissionsCloseAt);
+    const del = Date.parse(c.deleteAt);
+    expect(campaignPhase(c, close - 1)).toBe("collecting");
+    expect(campaignPhase(c, close)).toBe("opened");
+    expect(campaignPhase(c, del - 1)).toBe("opened");
+    expect(campaignPhase(c, del)).toBe("ended");
   });
 });

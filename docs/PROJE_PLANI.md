@@ -98,7 +98,7 @@ Amaç: Kullanıcı siteyi açtığında 5 saniyede ne yapacağını anlasın.
 - [ ] Kısa açıklama: `Ücretsiz. Üyelik gerekmez.`
 - [ ] Nasıl çalışır? Oluştur, paylaş, 1 Ocak'ta aç.
 - [x] Gizlilik, kullanım koşulları, içerik kuralları ve iletişim bağlantıları. (Faz 6c: her sayfanın alt bilgisinde.)
-- [ ] Kampanya bitince uygun kapanış ekranı; yanlışlıkla aktif kutu oluşturma CTA'sı gösterilmesin.
+- [x] Kampanya bitince uygun kapanış ekranı; yanlışlıkla aktif kutu oluşturma CTA'sı gösterilmesin. (Aşama sunucuda istek anında hesaplanır: toplama → açıldı → bitti; `/create` kapanışta form göstermez.)
 
 ### 3.2 Kutu oluşturma `/create`
 
@@ -190,7 +190,7 @@ Açılıştan sonra:
 - [ ] `/recover`: doğrulanmış e-posta ile erişim kurtarma. Yanıtlar kutu/e-posta varlığını dışarıya sızdırmamalı.
 - [ ] `/verify-email`: kısa ömürlü tek kullanımlık doğrulama akışı.
 - [x] `/privacy`, `/terms`, `/community-guidelines`, `/contact`: gerçek veri işleme ve destek süreçlerini açıklayan sayfalar. (Faz 6c; veri sorumlusu/destek adresi env ile, hukukçu incelemesi yayın öncesi.)
-- [ ] `404`, erişim reddi, süresi dolmuş bağlantı, silinmiş kutu, servis hatası ekranları.
+- [x] `404`, erişim reddi, süresi dolmuş bağlantı, silinmiş kutu, servis hatası ekranları. (404 ve sahip erişim reddi önceden vardı; hata ekranına destek kodu + ana sayfa bağlantısı, kök düzen için iki dilli `global-error`.)
 
 ## 4. Hatıra türleri ve doğrulama kuralları
 

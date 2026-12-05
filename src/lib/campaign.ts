@@ -93,6 +93,19 @@ export function isAcceptingSubmissions(campaign: Campaign, nowMs: number): boole
   return nowMs < Date.parse(campaign.submissionsCloseAt);
 }
 
+/**
+ * Kampanyanın sunucu saatine göre aşaması:
+ * - collecting: kutu oluşturma ve hatıra bırakma açık (açılışa kadar)
+ * - opened: kutular açık; yeni kutu/hatıra yok (saklama sonuna kadar)
+ * - ended: saklama süresi doldu; kutular silindi
+ */
+export type CampaignPhase = "collecting" | "opened" | "ended";
+
+export function campaignPhase(campaign: Campaign, nowMs: number): CampaignPhase {
+  if (isPastRetention(campaign, nowMs)) return "ended";
+  return isAcceptingSubmissions(campaign, nowMs) ? "collecting" : "opened";
+}
+
 export type CountdownParts = {
   days: number;
   hours: number;

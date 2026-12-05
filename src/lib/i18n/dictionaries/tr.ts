@@ -49,6 +49,17 @@ const tr = {
     statsTitle: "Şimdiye kadar",
     closedTitle: "2026 kutuları kapandı.",
     closedBody: "Yeni hatıra kutusu oluşturma süresi doldu. Kutusu olanlar hatıralarına gizli bağlantılarıyla ulaşabilir.",
+    opened: {
+      title: "2026'nın kutuları açıldı.",
+      body: "Yeni kutu oluşturma ve hatıra bırakma süresi doldu. Kutun varsa gizli bağlantınla açabilirsin.",
+      recoverCta: "Gizli bağlantımı kaybettim",
+      recoverHint: "Kutuna doğrulanmış bir e-posta eklediysen sana yeni bir giriş bağlantısı göndeririz.",
+      retention: "Kutular {date} gününün sonuna kadar sitede kalır, sonra kalıcı olarak silinir. Hatıralarını saklamak için kutundan ZIP olarak indirebilirsin.",
+    },
+    ended: {
+      title: "Saklı Kalsın 2026 sona erdi.",
+      body: "Kutular ve hatıralar saklama süresinin sonunda kalıcı olarak silindi. Katılan herkese teşekkürler.",
+    },
   },
   types: {
     song: { title: "Şarkı", body: "Ona eşlik eden bir şarkı. Spotify veya YouTube bağlantısıyla." },
@@ -259,6 +270,7 @@ const tr = {
     genericTitle: "Bir şeyler ters gitti.",
     genericBody: "Lütfen biraz sonra tekrar dene.",
     retry: "Tekrar dene",
+    code: "Destekle iletişime geçersen bu kodu paylaş: {code}",
     closedTitle: "Bu kutu hatıra kabul etmiyor.",
     closedBody: "Kutu sahibi gönderimi kapatmış ya da kampanya sona ermiş olabilir.",
   },

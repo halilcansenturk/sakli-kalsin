@@ -51,6 +51,17 @@ const en: Dictionary = {
     statsTitle: "So far",
     closedTitle: "The 2026 boxes are closed.",
     closedBody: "Creating new memory boxes has ended. Box owners can reach their memories with their secret link.",
+    opened: {
+      title: "The 2026 boxes are open.",
+      body: "Creating new boxes and leaving memories has ended. If you have a box, open it with your secret link.",
+      recoverCta: "I lost my secret link",
+      recoverHint: "If you added a verified email to your box, we'll send you a new sign-in link.",
+      retention: "Boxes stay on the site until the end of {date}, then they are permanently deleted. To keep your memories, download them as a ZIP from your box.",
+    },
+    ended: {
+      title: "Saklı Kalsın 2026 has ended.",
+      body: "Boxes and memories were permanently deleted at the end of the retention period. Thank you to everyone who took part.",
+    },
   },
   types: {
     song: { title: "Song", body: "A song that goes with it. Via a Spotify or YouTube link." },
@@ -260,6 +271,7 @@ const en: Dictionary = {
     genericTitle: "Something went wrong.",
     genericBody: "Please try again in a moment.",
     retry: "Try again",
+    code: "If you contact support, share this code: {code}",
     closedTitle: "This box isn't accepting memories.",
     closedBody: "The owner may have closed submissions, or the campaign may have ended.",
   },

@@ -206,6 +206,25 @@ bir zamanlayıcı gerekir (karar ürün sahibinde). Son çalışmalar `cron_hear
 `/dev/index` — kutu oluşturuldu, hatıra bırakma, gönderildi, sahip paneli, kapalı kutu ekranları.
 Tüm veriler **MOCK** etiketli örnektir; production build'de bu sayfalar 404 döner.
 
+## Kampanya aşamaları ve hata ekranları
+
+Ana sayfa ve `/create`, kampanya aşamasını sunucu saatiyle istek anında hesaplar (`campaignPhase`, `src/lib/server/phase.ts`):
+
+| Aşama | Ne zaman | Ana sayfa | `/create` |
+|---|---|---|---|
+| `collecting` | 1 Ocak 2027 00.00 TSİ'ye kadar | Geri sayım + "Hatıra kutumu oluştur" | Form |
+| `opened` | 31 Mart 2027 sonuna kadar | "Kutular açıldı", erişim kurtarma bağlantısı, silinme tarihi | Kapanış kartı |
+| `ended` | Saklama süresi bitince | "Sona erdi" mesajı | "Sona erdi" kartı (kurtarma bağlantısı yok) |
+
+Kapanıştan sonra "kutu oluştur" düğmesi bir an bile görünmez. Sayfa gece yarısı açık kalırsa düğme istemci tarafında kapanış mesajına döner.
+
+Hata ekranları:
+
+- **404:** Silinmiş ya da hiç var olmamış kutu.
+- **Sahip sayfasında erişim reddi:** "Bağlantını kaybettiysen" seçenekleri gösterilir.
+- **Beklenmeyen hata:** Tekrar deneme ve ana sayfa bağlantısı ile bir destek kodu (digest). Bu kod yönetim panelindeki sunucu hatalarıyla eşleşir.
+- **`global-error`:** Kök düzen hatası için iki dilli son çare ekranı.
+
 ## Yayın öncesi: izleme, kabul ve kapasite (Faz 7)
 
 - **Sağlık kontrolü:** `GET /api/health`. Veritabanına ulaşılamazsa 503 döner; zamanlayıcı gecikmişse ya da e-posta kapalıysa `degraded` döner. Sır ve kişisel veri döndürmez.
