@@ -62,7 +62,7 @@ export function CreatedView({ slug, publicUrl, secretUrl }: { slug: string; publ
           value={publicUrl}
           onCopied={() => track({ event: "share_clicked", channel: "copy" })}
         />
-        <ShareButtons publicUrl={publicUrl} text={dict.share.ownerText} />
+        <ShareButtons slug={slug} publicUrl={publicUrl} text={dict.share.ownerText} />
       </Card>
       <Card className="flex flex-col gap-3 border-warm/70">
         <h3 className="flex items-center gap-2 font-display text-xl text-cream">
@@ -707,7 +707,7 @@ export function OwnerPendingView({
           value={publicUrl}
           onCopied={() => track({ event: "share_clicked", channel: "copy" })}
         />
-        <ShareButtons publicUrl={publicUrl} text={dict.share.ownerText} />
+        <ShareButtons slug={slug} publicUrl={publicUrl} text={dict.share.ownerText} />
       </Card>
       {email !== undefined ? <OwnerEmailCard slug={slug} initial={email} /> : null}
       <OwnerControls slug={slug} accepting={accepting} allowToggle={campaignOpen} />

@@ -4,7 +4,7 @@
  * Toplulaştırılmış ölçüm (istemci tarafı). Yalnız olay adı ve kanal gönderilir; hata kullanıcıya
  * hiçbir zaman yansımaz, sayfa kapanırken de gitsin diye `keepalive` kullanılır.
  */
-export type ClientEvent = { event: "share_clicked"; channel: "x" | "whatsapp" | "native" | "copy" | "stat" } | { event: "create_from_success" };
+export type ClientEvent = { event: "share_clicked"; channel: "x" | "whatsapp" | "instagram" | "native" | "copy" | "stat" } | { event: "create_from_success" };
 
 export function track(e: ClientEvent) {
   try {

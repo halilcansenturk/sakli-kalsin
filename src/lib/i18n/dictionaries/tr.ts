@@ -8,6 +8,7 @@ const tr = {
     heading: "Bir şarkı, bir ses, bir hatıra.",
     sub: "Sevdiklerin bıraksın, 1 Ocak 2027'de birlikte açılsın. Ücretsiz, üyelik yok.",
     boxSub: "Bir şarkı, bir mektup, bir ses ya da fotoğraf bırak.",
+    storyCta: "Bağlantıya dokun, hatıranı bırak.",
     boxDescription: "{owner} hatıra kutusuna bir şarkı, bir mektup, bir ses ya da fotoğraf bırak. 1 Ocak 2027'de açılacak.",
   },
   common: {
@@ -43,7 +44,7 @@ const tr = {
     howTitle: "Nasıl çalışır?",
     how: [
       { title: "Oluştur", body: "Sadece bir isim yaz. Takma ad da olur." },
-      { title: "Paylaş", body: "Bağlantını X'te, WhatsApp'ta ya da istediğin yerde paylaş." },
+      { title: "Paylaş", body: "Bağlantını X'te, WhatsApp'ta, Instagram hikâyende ya da istediğin yerde paylaş." },
       { title: "1 Ocak'ta aç", body: "Yeni yılın ilk anında kutun açılır, hatıraların seni bekler." },
     ],
     statsTitle: "Şimdiye kadar",
@@ -101,6 +102,11 @@ const tr = {
     publicLinkBody: "Bu bağlantıyı paylaş; arkadaşların hesap açmadan hatıra bırakabilir.",
     shareX: "X'te paylaş",
     shareWhatsapp: "WhatsApp",
+    shareInstagram: "Instagram",
+    instagramShared: "Bağlantın kopyalandı. Hikâyende \"Bağlantı\" çıkartmasını ekleyip yapıştır.",
+    instagramDownloaded:
+      "Hikâye görseli indirildi ve bağlantın kopyalandı. Görseli Instagram hikâyene ekle, \"Bağlantı\" çıkartmasına bağlantını yapıştır.",
+    instagramFailed: "Paylaşılamadı. Bağlantını yukarıdan kopyalayıp hikâyendeki \"Bağlantı\" çıkartmasına yapıştırabilirsin.",
     shareNative: "Paylaş",
     secretTitle: "Gizli erişim bağlantın",
     secretWarning:

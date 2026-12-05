@@ -66,3 +66,59 @@ export function ogCard({ locale, heading, sub }: { locale: Locale; heading: stri
     OG_SIZE,
   );
 }
+
+/** Instagram hikâyesi görseli: 1080×1920 (9:16). Bağlantı Instagram'ın "bağlantı" çıkartmasıyla eklenir. */
+export const STORY_SIZE = { width: 1080, height: 1920 };
+
+export function storyCard({ locale, heading, sub, cta }: { locale: Locale; heading: string; sub: string; cta: string }): ImageResponse {
+  const word = brand.wordmark.replace(/\.$/, "");
+  return new ImageResponse(
+    (
+      <div
+        style={{
+          width: "100%",
+          height: "100%",
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "space-between",
+          alignItems: "center",
+          textAlign: "center",
+          // Üst ve alt boşluklar Instagram'ın profil çubuğu ve yanıt alanının altında kalmasın diye geniş.
+          padding: "220px 90px 300px",
+          background: `radial-gradient(circle at 50% 30%, #2a3d4a 0%, ${C.night} 60%)`,
+          color: C.cream,
+          fontFamily: "Geist",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "baseline", fontSize: 64, fontWeight: 600 }}>
+          {word}
+          <span style={{ color: C.accent }}>.</span>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 36 }}>
+          <div style={{ display: "flex", fontSize: heading.length > 26 ? 84 : 104, lineHeight: 1.1, fontWeight: 600, maxWidth: 900, justifyContent: "center" }}>
+            {heading}
+          </div>
+          <div style={{ display: "flex", fontSize: 46, lineHeight: 1.3, color: C.muted, maxWidth: 860, justifyContent: "center" }}>{sub}</div>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 18,
+              marginTop: 24,
+              padding: "20px 36px",
+              borderRadius: 999,
+              border: `3px solid ${C.line}`,
+              background: C.surface,
+              fontSize: 40,
+            }}
+          >
+            <div style={{ width: 18, height: 18, borderRadius: 999, background: C.accent }} />
+            {DATE[locale]}
+          </div>
+        </div>
+        <div style={{ display: "flex", fontSize: 44, color: C.accent, maxWidth: 860, justifyContent: "center" }}>{cta}</div>
+      </div>
+    ),
+    STORY_SIZE,
+  );
+}

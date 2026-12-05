@@ -10,6 +10,7 @@ const en: Dictionary = {
     heading: "A song, a voice, a memory.",
     sub: "Let the people you love leave something, and open it together on 1 January 2027. Free, no sign-up.",
     boxSub: "Leave a song, a letter, a voice note or a photo.",
+    storyCta: "Tap the link and leave a memory.",
     boxDescription: "Leave a song, a letter, a voice note or a photo in {owner} memory box. It opens on 1 January 2027.",
   },
   common: {
@@ -45,7 +46,7 @@ const en: Dictionary = {
     howTitle: "How does it work?",
     how: [
       { title: "Create", body: "Just type a name. A nickname works too." },
-      { title: "Share", body: "Share your link on X, WhatsApp or anywhere you like." },
+      { title: "Share", body: "Share your link on X, WhatsApp, your Instagram story or anywhere you like." },
       { title: "Open on 1 January", body: "Your box opens the moment the new year begins." },
     ],
     statsTitle: "So far",
@@ -103,6 +104,10 @@ const en: Dictionary = {
     publicLinkBody: "Share this link; your friends can leave memories without an account.",
     shareX: "Share on X",
     shareWhatsapp: "WhatsApp",
+    shareInstagram: "Instagram",
+    instagramShared: "Your link is copied. Add a \"Link\" sticker to your story and paste it.",
+    instagramDownloaded: "The story image is downloaded and your link is copied. Add the image to your Instagram story and paste the link into a \"Link\" sticker.",
+    instagramFailed: "Couldn't share. Copy your link above and paste it into a \"Link\" sticker in your story.",
     shareNative: "Share",
     secretTitle: "Your secret access link",
     secretWarning:

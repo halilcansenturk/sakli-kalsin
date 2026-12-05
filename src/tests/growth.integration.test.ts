@@ -51,6 +51,10 @@ describe("toplulaştırılmış ölçüm", () => {
     await countEvent(at(T0), "share_clicked", "whatsapp");
     await countEvent(at(T0), "share_clicked", "whatsapp");
     expect((await totals(T0))["share_clicked:whatsapp"]).toBe(2);
+    // Instagram hikâyesi düğmesi (0010 migration'ı kanal kısıtını genişletir).
+    expect(parseClientEvent({ event: "share_clicked", channel: "instagram" })).toEqual({ event: "share_clicked", channel: "instagram" });
+    await countEvent(at(T0), "share_clicked", "instagram");
+    expect((await totals(T0))["share_clicked:instagram"]).toBe(1);
     // Tabloda kimlik/URL tutacak sütun yok.
     const cols = await db.query<{ column_name: string }>("select column_name from information_schema.columns where table_name = 'event_counts' order by 1");
     expect(cols.map((c) => c.column_name)).toEqual(["channel", "count", "day", "event"]);

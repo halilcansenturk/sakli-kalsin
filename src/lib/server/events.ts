@@ -10,7 +10,7 @@ import { AppError } from "./errors";
  */
 export const EVENTS = ["box_created", "share_clicked", "memory_submitted", "create_from_success", "email_verified", "box_opened"] as const;
 export type EventName = (typeof EVENTS)[number];
-export const SHARE_CHANNELS = ["x", "whatsapp", "native", "copy", "stat"] as const;
+export const SHARE_CHANNELS = ["x", "whatsapp", "instagram", "native", "copy", "stat"] as const;
 export type ShareChannel = (typeof SHARE_CHANNELS)[number];
 
 /** Tarayıcının bildirebileceği olaylar; diğerleri yalnız sunucuda, gerçek işlem başarılınca sayılır. */
