@@ -209,7 +209,7 @@ const tr = {
   player: {
     play: "Oynat",
     pause: "Duraklat",
-    waveform: "Ses dalgası (oynatılırken)",
+    seek: "Konum",
     enlarge: "Fotoğrafı büyüt",
     close: "Kapat",
   },

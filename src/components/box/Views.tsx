@@ -907,7 +907,7 @@ function OpenedMemoryCard({ slug, m, when, onDelete }: { slug: string; m: CardMe
       {m.audio ? (
         <div className="mt-4 flex items-center gap-3 rounded-xl bg-night/50 p-3 text-cream">
           <CassetteIcon className="sk-settle h-10 w-10 shrink-0" />
-          <AudioPlayer src={mediaUrl(slug, m.audio.id)} />
+          <AudioPlayer src={mediaUrl(slug, m.audio.id)} durationMs={m.audio.durationMs} />
         </div>
       ) : null}
       {m.photo ? (

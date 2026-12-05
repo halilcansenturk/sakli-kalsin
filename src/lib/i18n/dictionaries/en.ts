@@ -209,7 +209,7 @@ const en: Dictionary = {
   player: {
     play: "Play",
     pause: "Pause",
-    waveform: "Sound wave (while playing)",
+    seek: "Position",
     enlarge: "Enlarge photo",
     close: "Close",
   },

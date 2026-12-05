@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { AudioPlayer } from "./AudioPlayer";
 import { Mic, Square, RotateCcw, Trash2, ImagePlus, Upload, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n/client";
 import { type ApiResult } from "@/lib/api-client";
@@ -351,94 +352,8 @@ export function PhotoField({
 /* Oynatıcılar                                                          */
 /* ------------------------------------------------------------------ */
 
-/**
- * Ses oynatıcı: erişilebilir native kontroller + yalnız GERÇEK oynatma sırasında
- * Web Audio analyser'dan çizilen dalga. Otomatik başlamaz; durunca çizim ve bağlam durur.
- */
-export function AudioPlayer({ src }: { src: string }) {
-  const { dict } = useI18n();
-  const audio = useRef<HTMLAudioElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const graph = useRef<{ ctx: AudioContext; analyser: AnalyserNode } | null>(null);
-  const raf = useRef<number | null>(null);
-  const [playing, setPlaying] = useState(false);
-
-  useEffect(() => {
-    return () => {
-      if (raf.current) cancelAnimationFrame(raf.current);
-      void graph.current?.ctx.close().catch(() => {});
-      graph.current = null;
-    };
-  }, []);
-
-  const draw = () => {
-    const g = graph.current;
-    const c = canvas.current;
-    if (!g || !c) return;
-    const data = new Uint8Array(g.analyser.frequencyBinCount);
-    g.analyser.getByteFrequencyData(data);
-    const c2d = c.getContext("2d");
-    if (!c2d) return;
-    const { width, height } = c;
-    c2d.clearRect(0, 0, width, height);
-    const bars = 32;
-    const step = Math.floor(data.length / bars);
-    const accent = getComputedStyle(c).color;
-    c2d.fillStyle = accent;
-    for (let i = 0; i < bars; i++) {
-      const v = data[i * step] / 255;
-      const bh = Math.max(2, v * height);
-      c2d.fillRect(i * (width / bars) + 1, (height - bh) / 2, width / bars - 2, bh);
-    }
-    raf.current = requestAnimationFrame(draw);
-  };
-
-  const onPlay = () => {
-    setPlaying(true);
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce || !audio.current) return;
-    try {
-      if (!graph.current) {
-        const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-        if (!Ctx) return;
-        const ctx = new Ctx();
-        const source = ctx.createMediaElementSource(audio.current);
-        const analyser = ctx.createAnalyser();
-        analyser.fftSize = 256;
-        source.connect(analyser);
-        analyser.connect(ctx.destination);
-        graph.current = { ctx, analyser };
-      }
-      void graph.current.ctx.resume();
-      if (raf.current) cancelAnimationFrame(raf.current);
-      raf.current = requestAnimationFrame(draw);
-    } catch {
-      /* dalga isteğe bağlıdır; native oynatıcı çalışmaya devam eder */
-    }
-  };
-  const onStop = () => {
-    setPlaying(false);
-    if (raf.current) cancelAnimationFrame(raf.current);
-    raf.current = null;
-  };
-
-  return (
-    <div className="flex flex-col gap-2">
-      <canvas
-        ref={canvas}
-        width={320}
-        height={48}
-        aria-label={dict.player.waveform}
-        role="img"
-        className={`h-12 w-full max-w-80 text-accent ${playing ? "" : "opacity-30"}`}
-      />
-      {/* Kaynak aynı köken (yetkili medya uç noktası) veya blob; Web Audio için CORS gerekmez. */}
-      <audio ref={audio} src={src} controls preload="metadata" onPlay={onPlay} onPause={onStop} onEnded={onStop} className="w-full max-w-80">
-        <track kind="captions" />
-      </audio>
-    </div>
-  );
-}
+/** Ses oynatıcı kendi dosyasında; eski içe aktarmalar için buradan da verilir. */
+export { AudioPlayer };
 
 /** Polaroid fotoğraf; tıklayınca büyür (native dialog, Esc ile kapanır). */
 export function PolaroidPhoto({ src, width, height }: { src: string; width: number; height: number }) {
