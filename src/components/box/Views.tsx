@@ -791,8 +791,13 @@ export function OwnerOpenedView({
   };
 
   return (
-    <div className="flex flex-col gap-5">
+    <>
       {ceremony.playing ? <OpeningCeremony onDone={ceremony.finish} /> : null}
+      {/* Sahne kararı verilene ve sahne bitene kadar hatıralar çizilmez; sonra yumuşakça belirir. */}
+      <div
+        className={`flex flex-col gap-5 ${ceremony.phase === "done" ? "sk-reveal" : "invisible"}`}
+        aria-hidden={ceremony.phase === "done" ? undefined : true}
+      >
       <h1 className="text-center font-display text-4xl text-cream">{dict.owner.openedTitle}</h1>
       {memories.length > 0 ? <ReplayOpeningButton onClick={ceremony.replay} /> : null}
       {memories.length > 0 ? (
@@ -839,7 +844,8 @@ export function OwnerOpenedView({
       {total > 0 ? <ExportCard slug={slug} deleteAt={deleteAt} /> : null}
       {email !== undefined ? <OwnerEmailCard slug={slug} initial={email} /> : null}
       <OwnerControls slug={slug} accepting={false} allowToggle={false} />
-    </div>
+      </div>
+    </>
   );
 }
 

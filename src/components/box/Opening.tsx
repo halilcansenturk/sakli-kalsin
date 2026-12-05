@@ -7,7 +7,7 @@ import { StarIcon } from "@/components/icons/MemoryIcons";
 
 /**
  * 1 Ocak açılış sahnesi: kapak kalkar, altın ışık yayılır, birkaç yıldız parlar, sonra
- * hatıralar görünür. Yalnız sunucu kilidi açtıktan SONRA (açılmış görünümde) oynar;
+ * hatıralar görünür. Sahne opak bir zemindir; oynarken hatıralar arkada çizilmez (bkz. OpenedView). Yalnız sunucu kilidi açtıktan SONRA (açılmış görünümde) oynar;
  * kilitliyken içerik zaten istemciye gelmez.
  *
  * - Bu tarayıcıda kutunun ilk açılışında bir kez oynar (gece yarısı açık sekmede de: sayfa
@@ -18,8 +18,14 @@ import { StarIcon } from "@/components/icons/MemoryIcons";
 const SEEN_KEY = (slug: string) => `sk_opened_${slug}`;
 const DURATION_MS = 4200;
 
+export type CeremonyPhase = "pending" | "playing" | "done";
+
+/**
+ * Aşama ilk çizimde "pending"dir: tarayıcı belleğine (localStorage) bakılana kadar hatıralar
+ * gösterilmez. Böylece sahne oynayacaksa hatıralar bir an bile önce görünmez.
+ */
 export function useOpeningCeremony(slug: string) {
-  const [playing, setPlaying] = useState(false);
+  const [phase, setPhase] = useState<CeremonyPhase>("pending");
   const checked = useRef(false);
 
   useEffect(() => {
@@ -32,15 +38,19 @@ export function useOpeningCeremony(slug: string) {
       /* depolama kapalı: sahneyi oynatmadan geç */
     }
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!seen && !reduce) setPlaying(true);
-    else if (!seen) markSeen(slug);
+    if (!seen && !reduce) {
+      setPhase("playing");
+      return;
+    }
+    if (!seen) markSeen(slug);
+    setPhase("done");
   }, [slug]);
 
   const finish = () => {
     markSeen(slug);
-    setPlaying(false);
+    setPhase("done");
   };
-  return { playing, replay: () => setPlaying(true), finish };
+  return { phase, playing: phase === "playing", replay: () => setPhase("playing"), finish };
 }
 
 function markSeen(slug: string) {
@@ -77,7 +87,7 @@ export function OpeningCeremony({ onDone }: { onDone: () => void }) {
       role="dialog"
       aria-modal="true"
       aria-label={dict.opening.label}
-      className="sk-ceremony fixed inset-0 z-50 flex flex-col items-center justify-center bg-night/95 px-6 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-night px-6"
     >
       <div className="relative w-full max-w-[18rem]" aria-hidden="true">
         <div className="sk-ceremony-glow absolute inset-x-[-30%] top-[-10%] h-[90%] rounded-full" />
