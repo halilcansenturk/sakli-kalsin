@@ -122,7 +122,7 @@ const TR: Record<LegalSlug, (f: Facts) => LegalDoc> = {
               "Supabase: veritabanı ve ses/fotoğraf dosyalarının saklanması (Avrupa Birliği bölgesi).",
               "Resend: e-posta gönderimi (yalnız e-posta verdiysen).",
               "Cloudflare Turnstile: bot doğrulaması; tarayıcı bilgileri ve IP adresi Cloudflare'e iletilir.",
-              "Google / YouTube: site içi şarkı aramasında yazdığın arama metni YouTube'a gönderilir (biz saklamayız). ♪ düğmesine basarsan arka plan müziği YouTube'un gizlilik odaklı (youtube-nocookie) oynatıcısıyla yüklenir; basmazsan YouTube'a hiçbir istek gitmez.",
+              "Google / YouTube: ♪ düğmesine basarsan arka plan müziği YouTube'un gizlilik odaklı (youtube-nocookie) oynatıcısıyla yüklenir; basmazsan YouTube'a hiçbir istek gitmez.",
               ...(f.ads
                 ? [
                     "Google AdSense: yalnız ana sayfadaki reklam alanında. Google reklam göstermek için çerez ve cihaz bilgisi kullanabilir; bunun için Google'ın rıza ekranı gösterilir. Hatıraların, bağlantıların, e-postan veya kutu bilgilerin reklam sağlayıcısına hiçbir zaman gönderilmez.",
@@ -436,7 +436,7 @@ const EN: Record<LegalSlug, (f: Facts) => LegalDoc> = {
               "Supabase: database and storage of voice recordings and photos (European Union region).",
               "Resend: sending emails (only if you added an email address).",
               "Cloudflare Turnstile: bot checks; browser signals and your IP address are sent to Cloudflare.",
-              "Google / YouTube: when you use the song search, your search text is sent to YouTube (we don't store it). If you press the ♪ button, background music loads in YouTube's privacy-enhanced (youtube-nocookie) player; if you don't, no request goes to YouTube.",
+              "Google / YouTube: if you press the ♪ button, background music loads in YouTube's privacy-enhanced (youtube-nocookie) player; if you don't, no request goes to YouTube.",
               ...(f.ads
                 ? [
                     "Google AdSense: only in the ad space on the home page. Google may use cookies and device information to show ads, and shows its own consent screen for this. Your memories, links, email or box details are never sent to the ad provider.",

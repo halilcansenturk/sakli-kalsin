@@ -32,6 +32,7 @@ Dış servis gerekmez. Hatalar `src/instrumentation.ts` içindeki `onRequestErro
   - `error_counts` tablosu: gün, rota kalıbı ve tür başına bir sayaç tutar. **Yönetim paneli → Sistem → Sunucu hataları (son 7 gün)** bölümünde görünür. 30 günden eski kayıtları temizlik işi siler.
 - **Kişisel veri yok:** İstek yolu, sorgu, başlık, çerez ve gövde kaydedilmez. Yalnız dosya kalıbı (`/[lang]/box/[slug]`) yazılır. Mesajdaki token benzeri diziler, e-posta adresleri ve uzun sayılar maskelenir.
 - Beklenen hatalar (doğrulama, 401/404/429) sayılmaz. Bu kayıtlar yalnız gerçek arızaları gösterir.
+- **Dikkat:** Next.js aynı hatayı ayrıca kendi biçiminde ve **maskesiz** olarak loglar. Bu yüzden kodumuzda hata mesajlarına token, e-posta ya da içerik koyulmaz (mevcut kod buna uyuyor). Barındırma panelindeki loglara erişim yalnız ekibe açık tutulmalı.
 - Paneldeki `özet` (digest) değeri, Vercel logundaki aynı satırı bulmak için kullanılır.
 - İstenirse ileride Sentry gibi bir servis aynı kancaya eklenebilir. Bunun için hesap ve onay gerekir, şu an gerekmiyor.
 

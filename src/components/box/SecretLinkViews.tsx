@@ -20,6 +20,7 @@ import {
   type MediaState,
   type MemoryForm,
 } from "./Views";
+import { SafeForm } from "@/components/ui/SafeForm";
 import { NO_MEDIA } from "./MediaFields";
 
 /**
@@ -280,7 +281,7 @@ export function EditMemoryView({ slug }: { slug: string }) {
 
   const noneLeft = view.editsRemaining <= 0;
   return (
-    <form noValidate onSubmit={save} aria-busy={busy}>
+    <SafeForm noValidate onSubmit={save} aria-busy={busy}>
       <Card className="flex flex-col gap-5">
         <p className="font-semibold text-accent">{format(dict.edit.remaining, { count: view.editsRemaining })}</p>
         {noneLeft ? <p className="text-muted">{dict.edit.noEditsLeft}</p> : null}
@@ -303,6 +304,6 @@ export function EditMemoryView({ slug }: { slug: string }) {
         {status}
         {privacyActions}
       </Card>
-    </form>
+    </SafeForm>
   );
 }

@@ -8,6 +8,7 @@ import { apiMessage, newIdemKey } from "@/lib/api-client";
 import { apiHuman } from "@/lib/human";
 import { TextField } from "@/components/ui/Field";
 import { CreatedView } from "@/components/box/Views";
+import { SafeForm } from "@/components/ui/SafeForm";
 import { LegalText } from "@/components/legal/LegalText";
 
 type Errors = Partial<Record<"displayName" | "email", CreateBoxErrorCode>>;
@@ -73,7 +74,7 @@ export function CreateBoxForm() {
   const nameLength = [...draft.displayName.trim()].length;
 
   return (
-    <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5" aria-busy={busy}>
+    <SafeForm noValidate onSubmit={onSubmit} className="flex flex-col gap-5" aria-busy={busy}>
       <TextField
         ref={nameRef}
         id="displayName"
@@ -123,6 +124,6 @@ export function CreateBoxForm() {
       <p role="alert" className={failure ? "rounded-2xl border border-error/60 bg-error/10 px-4 py-3 text-sm text-cream" : "sr-only"}>
         {failure ?? ""}
       </p>
-    </form>
+    </SafeForm>
   );
 }

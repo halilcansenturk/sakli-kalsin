@@ -90,38 +90,30 @@ function MusicPanel({ onClose }: { onClose: () => void }) {
     }
   };
   return (
-    <aside
-      aria-label={dict.music.nowPlaying}
-      className="fixed bottom-4 right-4 z-40 w-[232px] rounded-2xl border border-line bg-surface/95 p-3 shadow-2xl backdrop-blur"
-    >
-      <div className="mb-2 flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-xs text-muted">{dict.music.nowPlaying}</p>
-          <p className="truncate text-sm font-semibold text-cream">{title}</p>
-          <p className="truncate text-xs text-muted">{artist}</p>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={dict.music.off}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-cream hover:bg-night/60 focus-visible:outline-2 focus-visible:outline-accent"
-        >
-          <X className="h-4 w-4" aria-hidden />
-        </button>
-      </div>
+    // YouTube kuralı: gömülü oynatıcı en az 200×200 px, görünür ve üstü örtülmemiş olmalı.
+    // Bu yüzden panel tam bu boyuttadır; kapatma düğmesi oynatıcının DIŞINDA, köşede durur.
+    <aside aria-label={`${dict.music.nowPlaying}: ${title} — ${artist}`} className="fixed bottom-4 right-4 z-40">
       {/* Özel sayfalar no-referrer gönderir; YouTube gömülü oynatıcısı kimlik için Referer ister. */}
       <iframe
         ref={frame}
         onLoad={lowerVolume}
         src={src}
         title={`${title} — ${artist}`}
-        width={208}
-        height={208}
+        width={200}
+        height={200}
         allow="autoplay; encrypted-media; picture-in-picture"
         referrerPolicy="strict-origin-when-cross-origin"
-        className="block h-[208px] w-[208px] rounded-lg bg-night"
+        className="block h-[200px] w-[200px] rounded-xl border border-line bg-night shadow-2xl"
       />
-      <p className="mt-2 text-[11px] leading-snug text-muted">{dict.music.note}</p>
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label={dict.music.off}
+        title={dict.music.off}
+        className="absolute -top-10 right-0 inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface text-cream shadow-lg hover:bg-night focus-visible:outline-2 focus-visible:outline-accent"
+      >
+        <X className="h-4 w-4" aria-hidden />
+      </button>
     </aside>
   );
 }

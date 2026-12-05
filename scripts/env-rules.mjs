@@ -98,8 +98,6 @@ export function checkEnv(env, opts = {}) {
   else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(env.SUPPORT_EMAIL.trim())) err("SUPPORT_EMAIL", "geçerli bir e-posta değil");
 
   // --- İsteğe bağlı özellikler ---
-  if (!has(env.YOUTUBE_API_KEY)) warn("YOUTUBE_API_KEY", "tanımlı değil (şarkı arama kapalı; bağlantı yapıştırma çalışır)");
-  if (has(env.YOUTUBE_DAILY_SEARCH_LIMIT) && !posInt(env.YOUTUBE_DAILY_SEARCH_LIMIT)) err("YOUTUBE_DAILY_SEARCH_LIMIT", "pozitif tam sayı olmalı");
   for (const n of ["BOX_MAX_MEMORIES", "BOX_MAX_AUDIO", "BOX_MAX_PHOTOS"]) if (has(env[n]) && !posInt(env[n])) err(n, "pozitif tam sayı olmalı");
   if (has(env.ADMIN_BOOTSTRAP_TOKEN)) {
     if (env.ADMIN_BOOTSTRAP_TOKEN.length < SECRET_MIN) err("ADMIN_BOOTSTRAP_TOKEN", `en az ${SECRET_MIN} karakter olmalı`);

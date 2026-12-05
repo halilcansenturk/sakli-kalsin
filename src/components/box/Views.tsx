@@ -18,7 +18,6 @@ import {
   NO_MEDIA,
   PhotoField,
   PolaroidPhoto,
-  SongSearch,
   mediaPayload,
   mediaUrl,
   uploadMedia,
@@ -36,6 +35,7 @@ import { xIntentUrl } from "@/components/share/ShareButtons";
 import { OwnerEmailCard, type OwnerEmailState } from "@/components/email/EmailViews";
 import { REPORT_DETAILS_MAX, REPORT_REASONS, type ReportReason } from "@/lib/validation/report";
 import { LegalText } from "@/components/legal/LegalText";
+import { SafeForm } from "@/components/ui/SafeForm";
 import { track } from "@/lib/track";
 
 export const btnPrimary =
@@ -127,8 +127,6 @@ export function MemoryFields({
   const { dict } = useI18n();
   const fe = dict.publicBox.fieldErrors as Record<string, string>;
   const err = (k: keyof FieldErrors) => (errors[k] ? (fe[errors[k]!] ?? dict.api.invalid_input) : null);
-  const [picked, setPicked] = useState<{ title: string; artist: string; url: string } | null>(null);
-  const hasDetails = !!(form.songTitle || form.artistName || form.songNote);
   return (
     <>
       <TextAreaField
@@ -152,40 +150,11 @@ export function MemoryFields({
         <legend className="flex items-center gap-2 px-1 text-sm font-semibold text-cream">
           <VinylIcon className="h-6 w-6" /> {dict.types.song.title}
         </legend>
-        {picked && picked.url === form.songUrl ? (
-          <div className="flex items-center gap-3 rounded-xl bg-night/60 p-3" aria-live="polite">
-            <VinylIcon className="h-10 w-10 shrink-0 motion-safe:animate-[spin_6s_linear_infinite]" />
-            <div className="min-w-0 flex-1">
-              <p className="text-xs text-muted">{dict.song.chosen}</p>
-              <p className="truncate text-sm font-semibold text-cream">{picked.title}</p>
-              <p className="truncate text-xs text-muted">{picked.artist}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setPicked(null);
-                setForm((f) => ({ ...f, songUrl: "" }));
-              }}
-              className="min-h-11 rounded-full px-3 text-sm text-accent underline underline-offset-4"
-            >
-              {dict.song.remove}
-            </button>
-          </div>
-        ) : (
-          <SongSearch
-            onPick={(r) => {
-              setPicked({ title: r.title, artist: r.artist, url: r.url });
-              setForm((f) => ({ ...f, songUrl: r.url }));
-              clearError("songUrl");
-              clearError("message");
-            }}
-          />
-        )}
         <TextField
           id="songUrl"
           type="url"
           inputMode="url"
-          label={dict.song.orPaste}
+          label={dict.song.linkLabel}
           hint={dict.publicBox.songHint}
           placeholder="https://open.spotify.com/track/…"
           value={form.songUrl}
@@ -196,48 +165,43 @@ export function MemoryFields({
             clearError("message");
           }}
         />
-        <details open={hasDetails || !!(errors.songTitle || errors.artistName || errors.songNote)} className="group">
-          <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-accent">{dict.song.detailsToggle}</summary>
-          <div className="mt-2 flex flex-col gap-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextField
-                id="songTitle"
-                label={dict.song.titleLabel}
-                maxLength={140}
-                value={form.songTitle}
-                error={err("songTitle")}
-                onChange={(e) => {
-                  setForm((f) => ({ ...f, songTitle: e.target.value }));
-                  clearError("songTitle");
-                }}
-              />
-              <TextField
-                id="artistName"
-                label={dict.song.artistLabel}
-                maxLength={140}
-                value={form.artistName}
-                error={err("artistName")}
-                onChange={(e) => {
-                  setForm((f) => ({ ...f, artistName: e.target.value }));
-                  clearError("artistName");
-                }}
-              />
-            </div>
-            <TextAreaField
-              id="songNote"
-              label={dict.song.noteLabel}
-              maxLength={560}
-              rows={3}
-              counter={{ current: [...form.songNote].length, max: 500 }}
-              value={form.songNote}
-              error={err("songNote")}
-              onChange={(e) => {
-                setForm((f) => ({ ...f, songNote: e.target.value }));
-                clearError("songNote");
-              }}
-            />
-          </div>
-        </details>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField
+            id="songTitle"
+            label={<>{dict.song.titleLabel} <span className="font-normal text-muted">{dict.song.optional}</span></>}
+            maxLength={140}
+            value={form.songTitle}
+            error={err("songTitle")}
+            onChange={(e) => {
+              setForm((f) => ({ ...f, songTitle: e.target.value }));
+              clearError("songTitle");
+            }}
+          />
+          <TextField
+            id="artistName"
+            label={<>{dict.song.artistLabel} <span className="font-normal text-muted">{dict.song.optional}</span></>}
+            maxLength={140}
+            value={form.artistName}
+            error={err("artistName")}
+            onChange={(e) => {
+              setForm((f) => ({ ...f, artistName: e.target.value }));
+              clearError("artistName");
+            }}
+          />
+        </div>
+        <TextAreaField
+          id="songNote"
+          label={<>{dict.song.noteLabel} <span className="font-normal text-muted">{dict.song.optional}</span></>}
+          maxLength={560}
+          rows={3}
+          counter={{ current: [...form.songNote].length, max: 500 }}
+          value={form.songNote}
+          error={err("songNote")}
+          onChange={(e) => {
+            setForm((f) => ({ ...f, songNote: e.target.value }));
+            clearError("songNote");
+          }}
+        />
         <p className="text-xs text-muted">{dict.song.linkOnly}</p>
       </fieldset>
 
@@ -481,7 +445,7 @@ export function PublicBoxView({
       ) : null}
 
       {current.kind === "open" ? (
-        <form noValidate onSubmit={onSubmit} aria-busy={busy}>
+        <SafeForm noValidate onSubmit={onSubmit} aria-busy={busy}>
           <Card className="flex flex-col gap-5">
             <MemoryFields
               slug={slug}
@@ -504,7 +468,7 @@ export function PublicBoxView({
               {failure ?? ""}
             </p>
           </Card>
-        </form>
+        </SafeForm>
       ) : null}
     </div>
   );
@@ -1024,7 +988,7 @@ function ReportForm({ slug, target, onClose }: { slug: string; target: ReportTar
   }
 
   return (
-    <form onSubmit={submit} aria-labelledby={`${id}-title`} className="mt-3 flex flex-col gap-3 rounded-xl border border-line bg-night/50 p-4">
+    <SafeForm onSubmit={submit} aria-labelledby={`${id}-title`} className="mt-3 flex flex-col gap-3 rounded-xl border border-line bg-night/50 p-4">
       <h3 id={`${id}-title`} className="font-semibold text-cream">
         {t.title}
       </h3>
@@ -1067,7 +1031,7 @@ function ReportForm({ slug, target, onClose }: { slug: string; target: ReportTar
           {t.cancel}
         </button>
       </div>
-    </form>
+    </SafeForm>
   );
 }
 

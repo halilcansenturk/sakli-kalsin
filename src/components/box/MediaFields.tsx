@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Mic, Square, RotateCcw, Trash2, ImagePlus, Search, X, Upload } from "lucide-react";
+import { Mic, Square, RotateCcw, Trash2, ImagePlus, Upload, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n/client";
-import { api, type ApiResult } from "@/lib/api-client";
+import { type ApiResult } from "@/lib/api-client";
 import { apiHuman } from "@/lib/human";
 
 /* ------------------------------------------------------------------ */
@@ -65,118 +65,6 @@ const fmtTime = (ms: number) => {
 
 const smallBtn =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line px-4 text-sm font-semibold text-cream transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50";
-
-/* ------------------------------------------------------------------ */
-/* Şarkı: arama + bağlantı + isteğe bağlı ayrıntılar                    */
-/* ------------------------------------------------------------------ */
-
-type SongResult = { id: string; title: string; artist: string; url: string; thumbnail: string | null };
-
-export function SongSearch({ onPick }: { onPick: (r: SongResult) => void }) {
-  const { dict, locale } = useI18n();
-  const id = useId();
-  const [q, setQ] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [results, setResults] = useState<SongResult[] | null>(null);
-  const [next, setNext] = useState<string | null>(null);
-  const [msg, setMsg] = useState<string | null>(null);
-
-  // Ortak günlük kota sınırlı olduğundan arama her tuşta değil, Ara/Enter ile yapılır.
-  const run = async (pageToken?: string) => {
-    const query = q.trim();
-    if ([...query].length < 2) {
-      setMsg(dict.song.minChars);
-      return;
-    }
-    setBusy(true);
-    setMsg(null);
-    const r = await api<{ results: SongResult[]; nextPageToken: string | null }>("POST", "/api/music/search", {
-      q: query,
-      locale,
-      pageToken,
-    });
-    setBusy(false);
-    if (!r.ok) {
-      const reason = r.fields?.reason as keyof typeof dict.song.unavailable | undefined;
-      setMsg(r.code === "search_unavailable" && reason && dict.song.unavailable[reason] ? dict.song.unavailable[reason] : (dict.api[r.code as keyof typeof dict.api] ?? dict.api.internal));
-      if (!pageToken) setResults(null);
-      return;
-    }
-    setResults((prev) => (pageToken && prev ? [...prev, ...r.data.results] : r.data.results));
-    setNext(r.data.nextPageToken);
-    if (!pageToken && !r.data.results.length) setMsg(dict.song.noResults);
-  };
-
-  return (
-    <div className="flex flex-col gap-2">
-      <label htmlFor={`${id}-q`} className="text-sm font-semibold text-cream">
-        {dict.song.searchLabel}
-      </label>
-      <div className="flex gap-2">
-        <input
-          id={`${id}-q`}
-          type="search"
-          enterKeyHint="search"
-          maxLength={80}
-          value={q}
-          placeholder={dict.song.searchPlaceholder}
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              void run();
-            }
-          }}
-          className="min-h-11 min-w-0 flex-1 rounded-xl border border-line bg-night px-3 text-cream placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-accent"
-        />
-        <button type="button" onClick={() => void run()} disabled={busy} className={smallBtn}>
-          <Search className="h-4 w-4" aria-hidden />
-          <span>{busy ? dict.song.searching : dict.song.searchButton}</span>
-        </button>
-      </div>
-      <p role="status" className={msg ? "text-sm text-muted" : "sr-only"}>
-        {msg ?? ""}
-      </p>
-      {results?.length ? (
-        <ul className="flex max-h-80 flex-col gap-1 overflow-y-auto rounded-xl border border-line bg-night/60 p-1" aria-label={dict.song.searchLabel}>
-          {results.map((r) => (
-            <li key={r.id}>
-              <button
-                type="button"
-                onClick={() => {
-                  onPick(r);
-                  setResults(null);
-                  setQ("");
-                }}
-                className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent"
-              >
-                {r.thumbnail ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- YouTube küçük görseli, optimize edilmez
-                  <img src={r.thumbnail} alt="" width={64} height={48} referrerPolicy="no-referrer" loading="lazy" className="h-12 w-16 shrink-0 rounded object-cover" />
-                ) : (
-                  <span className="h-12 w-16 shrink-0 rounded bg-surface" aria-hidden />
-                )}
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold text-cream">{r.title}</span>
-                  <span className="block truncate text-xs text-muted">{r.artist}</span>
-                </span>
-                <span className="text-xs font-semibold text-accent">{dict.song.choose}</span>
-              </button>
-            </li>
-          ))}
-          {next ? (
-            <li>
-              <button type="button" disabled={busy} onClick={() => void run(next)} className="w-full p-2 text-sm text-accent underline underline-offset-4">
-                {dict.song.more}
-              </button>
-            </li>
-          ) : null}
-        </ul>
-      ) : null}
-      {results?.length ? <p className="text-xs text-muted">{dict.song.source}</p> : null}
-    </div>
-  );
-}
 
 /* ------------------------------------------------------------------ */
 /* Ses kaydı                                                            */

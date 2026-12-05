@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/PageShell";
 import { TextField } from "@/components/ui/Field";
 import { btnDanger, btnPrimary, btnQuiet } from "@/components/box/Views";
 import { takeFragmentToken } from "@/components/box/SecretLinkViews";
+import { SafeForm } from "@/components/ui/SafeForm";
 
 /**
  * E-posta ile ilgili sayfalar. Bağlantılardaki token URL fragment'ındadır (#) ve
@@ -121,7 +122,7 @@ export function RecoverRequestView() {
           {msg.text}
         </p>
       ) : (
-        <form onSubmit={submit} noValidate className="flex flex-col gap-3">
+        <SafeForm onSubmit={submit} noValidate className="flex flex-col gap-3">
           <TextField
             id="recover-email"
             type="email"
@@ -136,7 +137,7 @@ export function RecoverRequestView() {
             {busy ? t.sending : t.submit}
           </button>
           <Status msg={msg} />
-        </form>
+        </SafeForm>
       )}
       <p className="text-sm text-muted">{t.noEmailNote}</p>
     </Card>
@@ -324,7 +325,7 @@ export function OwnerEmailCard({ slug, initial }: { slug: string; initial: Owner
         <>
           {!state && !editing ? <p className="text-sm text-muted">{t.none}</p> : null}
           {editing ? (
-            <form onSubmit={save} noValidate className="flex flex-col gap-3">
+            <SafeForm onSubmit={save} noValidate className="flex flex-col gap-3">
               <TextField
                 id={`owner-email-${slug}`}
                 type="email"
@@ -344,7 +345,7 @@ export function OwnerEmailCard({ slug, initial }: { slug: string; initial: Owner
                   {t.cancel}
                 </button>
               </div>
-            </form>
+            </SafeForm>
           ) : (
             <button
               type="button"

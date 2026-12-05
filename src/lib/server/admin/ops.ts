@@ -8,7 +8,6 @@ import { tombstoneMemory } from "../memories";
 import { flushDeletions } from "../uploads";
 import { getSettings, SETTING_KEYS, type SettingKey, type Settings } from "../settings";
 import { isValidSlug } from "../slug";
-import { quotaDay } from "../music";
 import { audit, hasRole, isRole, reauth, type Admin, type Role } from "./auth";
 
 /**
@@ -51,7 +50,6 @@ export type Dashboard = {
     mediaBytes: number;
     pendingUploads: number;
     deletionQueue: number;
-    searchQuotaToday: number | null;
     heartbeats: { job: string; lastRunAt: string; lastResult: string | null }[];
     /** Son 7 gün beklenmeyen sunucu hataları (rota kalıbı başına; kişisel veri yok). */
     errors: { route: string; kind: string; count: number; lastAt: string; lastDigest: string | null }[];
@@ -118,7 +116,6 @@ export async function getDashboard(ctx: Ctx, admin: Admin): Promise<Dashboard> {
   const [media] = await q.query<{ n: number; bytes: string }>("select count(*)::int as n, coalesce(sum(size_bytes), 0)::bigint as bytes from media_assets");
   const [pend] = await q.query<{ n: number }>("select count(*)::int as n from upload_intents where status = 'pending'");
   const [del] = await q.query<{ n: number }>("select count(*)::int as n from storage_deletions");
-  const [quota] = await q.query<{ used: number }>("select used from api_quota where provider = 'youtube' and day = $1", [quotaDay(ctx.now)]);
   const hb = await q.query<{ job: string; last_run_at: Date; last_result: string | null }>("select job, last_run_at, last_result from cron_heartbeats order by job");
   const [adm] = await q.query<{ n: number }>("select count(*)::int as n from admin_users where disabled_at is null");
   return {
@@ -134,7 +131,6 @@ export async function getDashboard(ctx: Ctx, admin: Admin): Promise<Dashboard> {
       mediaBytes: Number(media.bytes),
       pendingUploads: pend.n,
       deletionQueue: del.n,
-      searchQuotaToday: quota ? quota.used : null,
       heartbeats: hb.map((x) => ({ job: x.job, lastRunAt: new Date(x.last_run_at).toISOString(), lastResult: x.last_result })),
       errors: await recentErrors(q, ctx.now),
       admins: adm.n,

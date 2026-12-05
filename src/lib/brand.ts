@@ -19,8 +19,9 @@ export const brand = {
      * Dosyanın kullanım hakkı (lisans) belgelenmeden buraya yol yazılmamalı.
      */
     file: null as string | null,
-    videoId: "5q5tOtdKA2U",
-    title: "Blue Christmas (Piano Version)",
-    artist: "Clavier",
+    // Resmi yükleme (WhamVEVO), YouTube'un gömülü oynatıcısıyla; dosya barındırılmaz. Ürün sahibi seçimi, 5 Aralık 2026.
+    videoId: "E8gmARGvPlI",
+    title: "Last Christmas",
+    artist: "Wham!",
   },
 } as const;

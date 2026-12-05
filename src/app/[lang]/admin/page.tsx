@@ -135,7 +135,6 @@ export default function AdminHome() {
                 <Stat label="Medya boyutu (MB)" value={Math.round(d.system.mediaBytes / 1024 / 102.4) / 10} />
                 <Stat label="Bekleyen yükleme" value={d.system.pendingUploads} />
                 <Stat label="Silme kuyruğu" value={d.system.deletionQueue} />
-                <Stat label="Bugünkü arama kotası" value={d.system.searchQuotaToday ?? "veri yok"} />
                 <Stat label="Aktif yönetici" value={d.system.admins} />
               </div>
               <h3 className="mt-4 text-sm font-semibold text-cream">Zamanlayıcı (cron)</h3>

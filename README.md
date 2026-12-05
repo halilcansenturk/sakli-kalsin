@@ -143,10 +143,9 @@ ayarlayın (`.env.example` içinde de var; `next build` öncesinde kabukta tanı
   kapanışa kadar. `no-store`, `nosniff`, `sandbox` CSP, Range (Safari).
 - **Silme:** Dosya yolları DB transaction'ı içinde `storage_deletions` kuyruğuna girer; başarısız silme
   `sweepStorage()` ile yeniden denenir (Faz 4'te cron'a bağlanacak).
-- **Şarkı arama:** YouTube Data API (`YOUTUBE_API_KEY`). Arama başına 100 kota birimi → günlük ortak sınır
-  (`api_quota`, Pasifik saatiyle gün), 1 saatlik bellek önbelleği, istemci başına 30 arama/10 dk.
-  Kota için arama yazarken değil **Ara/Enter** ile yapılır. Hatırada yalnız normalize video URL'si saklanır;
-  API'den gelen başlık/kanal adı kalıcı yazılmaz (YouTube API politikası: 30 gün kuralı).
+- **Şarkı:** Site içi arama ürün sahibi kararıyla kaldırıldı (5 Aralık 2026). Gönderen Spotify veya YouTube
+  bağlantısını yapıştırır; şarkı adı, sanatçı ve not alanları isteğe bağlıdır ve her zaman görünür. Hatırada
+  yalnız normalize resmi URL saklanır. Faz 3'ten kalan `api_quota` tablosu artık kullanılmıyor.
 
 ## Şikâyet (Faz 3)
 

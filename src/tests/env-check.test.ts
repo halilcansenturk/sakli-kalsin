@@ -21,7 +21,6 @@ const FULL: Record<string, string> = {
   NEXT_PUBLIC_BOT_CHALLENGE_SITE_KEY: "test-site-key",
   LEGAL_CONTROLLER_NAME: "Örnek Sorumlu",
   SUPPORT_EMAIL: "destek@ornek-alan.test",
-  YOUTUBE_API_KEY: "test-yt",
 };
 
 const names = (env: Record<string, string | undefined>, level: "error" | "warn", target?: "production" | "preview") =>

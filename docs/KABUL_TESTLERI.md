@@ -24,7 +24,6 @@ Plan Bölüm 14'teki zorunlu senaryoların hangi testle karşılandığını gö
 | `rep` | `reports.integration.test.ts` |
 | `grw` | `growth.integration.test.ts` |
 | `ret` | `retention.integration.test.ts` |
-| `mus` | `music.integration.test.ts` |
 
 | ID | Durum | Nerede | Not |
 |---|---|---|---|
@@ -66,7 +65,7 @@ Plan Bölüm 14'teki zorunlu senaryoların hangi testle karşılandığını gö
 | T36 | ✅ | `pub` ZIP "yalnız sahip, yalnız açılıştan sonra" | |
 | T37 | ✅ | `pub` ZIP içerik testi | |
 | T38 | 🟡 | `pub` "aynı anda tek indirme", "iptal edilen indirme kilidi bırakır" | Büyük arşiv akış halindedir; gerçek boyutla deneme preview'da yapılacak ⏳ |
-| T39 | 🟡 | `mus` (6 test, sahte sağlayıcı) | Gerçek YouTube anahtarıyla arama ⏳ |
+| T39 | ✅ | `srv` "boş, geçersiz URL ve izinsiz host reddedilir", T07 (şarkı URL'si normalize) | Site içi arama ürün sahibi kararıyla kaldırıldı (5 Aralık 2026); yalnız bağlantı yapıştırma |
 | T40 | ✅ | `srv` T40, `pub` istatistik tutarlılığı | |
 | T41 | 🟡 | `srv` T07 (sunucu kilidi) | Sunucu kilidi otomatik. Açık sekmede sıfıra inme ve çevrimdışı durum dev kampanyasıyla tarayıcıda denenecek 🖐 |
 | T42 | 🖐 | — | Yeni hatırada kutuya nesne düşer, düzenlemede düşmez. Tarayıcıda denenecek |

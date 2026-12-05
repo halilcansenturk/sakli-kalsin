@@ -64,8 +64,6 @@ ayarlı bir sürüm yayına çıkmaz. Hedef, `VERCEL_ENV=preview` ise otomatik o
 | `NEXT_PUBLIC_BOT_CHALLENGE_SITE_KEY` | ✔ | Ortama özel | Turnstile site anahtarı (herkese açık). |
 | `LEGAL_CONTROLLER_NAME` | ✔ | İkisi | Veri sorumlusunun adı veya unvanı. Yoksa yasal sayfalar "henüz belirlenmedi" yazar. |
 | `SUPPORT_EMAIL` | ✔ | İkisi | Destek ve veri talepleri adresi. |
-| `YOUTUBE_API_KEY` | önerilir | Ortama özel | Yoksa şarkı arama kapalıdır; bağlantı yapıştırma çalışır. |
-| `YOUTUBE_DAILY_SEARCH_LIMIT` | — | İkisi | Varsayılan 90. Pozitif tam sayı. |
 | `BOX_MAX_MEMORIES` / `BOX_MAX_AUDIO` / `BOX_MAX_PHOTOS` | — | İkisi | Kutu başı sınırlar. Varsayılanlar 100 / 20 / 20. |
 | `ADMIN_BOOTSTRAP_TOKEN` | geçici | Ortama özel | ≥32. Yalnız ilk süper yöneticiyi kurmak için kullanılır, **kurulumdan sonra silinir** (bkz. 7). |
 | `ADS_ENABLED` | — | Production | `true` / `false`. Preview'da `false`. |

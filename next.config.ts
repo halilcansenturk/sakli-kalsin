@@ -26,7 +26,7 @@ function buildCsp(ads: boolean) {
     "default-src 'self'",
     `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} ${TURNSTILE}${a("script")}`,
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: blob: https://i.ytimg.com${a("img")}`,
+    `img-src 'self' data: blob:${a("img")}`,
     "media-src 'self' blob:",
     "font-src 'self'",
     `connect-src 'self' ${TURNSTILE}${storageOrigin ? ` ${storageOrigin}` : ""}${isDev ? " ws:" : ""}${a("connect")}`,

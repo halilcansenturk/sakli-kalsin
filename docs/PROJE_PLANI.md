@@ -55,7 +55,7 @@ Bu dosyayı projenin ana referansı olarak kullan. Benimle Türkçe iletişim ku
 - Her kutunun iki farklı bağlantısı vardır: herkese açık gönderim bağlantısı ve gizli sahip erişim bağlantısı.
 - Hatıralar varsayılan olarak özeldir. Açılıştan sonra kutu sahibi dilerse yayınlanmasına gönderen tarafından izin verilmiş hatıraları herkese açabilir; istediği an tekrar gizleyebilir. Gönderenin paylaşım izni yoksa ilgili hatıra özel kalır.
 - Bir ziyaretçi aynı kutuya bir birleşik hatıra bırakabilir; hatıraya yazı, şarkı, fotoğraf ve ses kaydı birlikte eklenebilir. Göndericiye 5 başarılı düzenleme hakkı verilir; ilk gönderim hak sayılmaz. Yeni hatıra ve düzenleme kampanya kapanışında durur. Hesapsız kullanımda kişi başına kuralın teknik sınırları Bölüm 4.5'te tanımlanmıştır.
-- Şarkı hem katalog araması hem Spotify/YouTube linkiyle eklenebilir. Ses kaydı en fazla 60 saniye. Arşiv ZIP indirme açılıştan sonra ücretsizdir.
+- Şarkı Spotify/YouTube linkiyle eklenir (5 Aralık 2026 ürün sahibi kararı: site içi katalog araması kaldırıldı; şarkı adı, sanatçı ve not isteğe bağlı alanlar olarak her zaman görünür). Ses kaydı en fazla 60 saniye. Arşiv ZIP indirme açılıştan sonra ücretsizdir.
 - Google AdSense tek gelir modelidir; reklam yalnız ana sayfa ve gönderim başarı ekranında, uygunluk/onay sağlanırsa gösterilir. Premium, ücretli özellik, abonelik yok.
 - Yönetici paneli kapsamlı ve güvenli olmalıdır; ana sayfada gerçek toplulaştırılmış istatistikler bulunur.
 - Tarih kilidi tarayıcıda değil, sunucuda uygulanır. API, veritabanı veya storage yoluyla aşılamaz.
@@ -502,7 +502,7 @@ PostgreSQL migration dosyaları oluştur; aşağıdaki şema kavramsal referanst
 | `GET /api/sender/memory` | Gönderici oturumu, kapanış öncesi | Sadece kendi hatırası ve kalan hak |
 | `PATCH /api/sender/memory` | Gönderici oturumu, kapanış öncesi | Atomik düzenleme, 5 hak ve version kontrolü |
 | `GET /api/sender/media` | Gönderici oturumu, kapanış öncesi | Sadece kendi dosyasına önizleme |
-| `GET /api/music/search` | Public, rate limited | Gerçek katalog araması, normalize edilmiş sonuçlar |
+| ~~`GET /api/music/search`~~ | — | Kaldırıldı (5 Aralık 2026 ürün kararı) |
 | `GET /api/stats` | Public, cache | Toplulaştırılmış gerçek sayaçlar |
 | `GET /api/public/boxes/:slug/memories` | Public, açılış + izin | Yalnız herkese açılmış izinli içerikler |
 | `GET /api/public/boxes/:slug/media/:id` | Public, açılış + izin | Her istekte yetki kontrolü, no-store proxy |
@@ -731,7 +731,7 @@ Native mobil uygulama, ücretli sistem, sosyal ağ/takip/sohbet, herkesin hatır
 - [x] Birleşik hatıra şeması, yazı gönderimi, ziyaretçi kimliği, gizli düzenleme oturumu, 5 hak atomik kontrolü ve silme; yetki/tarih testleri.
 
 ### Faz 3 — Şarkı ve özel medya
-- [ ] Şarkı URL doğrulama + gerçek katalog araması, isteğe bağlı not, açılış sonrası dış link.
+- [x] Şarkı URL doğrulama, isteğe bağlı ad/sanatçı/not, açılış sonrası dış link. (Katalog araması ürün sahibi kararıyla kaldırıldı, 5 Aralık 2026.)
 - [x] Private upload intent, boyut ve tür limitleri, finalize/cleanup. (Periyodik temizlik işi Faz 4 cron'una bağlanacak.)
 - [x] Ses kaydı ve oynatma; gerçek süre ve dosya doğrulama. (Gerçek iOS Safari cihaz testi bekliyor.)
 - [x] Fotoğraf yükleme, yeniden encode ve metadata temizleme.

@@ -14,5 +14,7 @@ export default defineConfig({
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],
     testTimeout: 30_000,
+    // Her dosya kendi PGlite veritabanını kurup migration uygular; makine yüklüyken (dev sunucusu açık) 10 sn yetmiyor.
+    hookTimeout: 60_000,
   },
 });
