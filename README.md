@@ -45,8 +45,10 @@ açma/tekrar gizleme, salt okunur herkese açık hatıra sayfası, ücretsiz ZIP
   dönmez. Sayfa `/h/[slug]/memories` (noindex), sayfalama `GET /api/public/memories` (no-store). Medya
   aynı `/api/media/[id]` üzerinden her istekte yeniden yetkilendirilir: gizleyince erişim anında kesilir.
 - **ZIP** (`GET /api/owner/export?slug=`, `lib/server/export.ts`, fflate/MIT): yalnız sahip, yalnız
-  açılıştan sonra. `README.txt`, `hatiralar.txt`/`memories.txt`, `memories.json`, `songs.csv` (formül
-  enjeksiyonuna karşı kaçışlı), `audio/`, `photos/`. Akış halinde üretilir; geçici dosya yazılmaz, yani
+  açılıştan sonra. Kökte `Saklı Kalsın/` klasörü: `Beni Oku.txt`, `memories.json` ve her gönderen için
+  bir klasör (`Hatıra.txt` = tarih, mektup, şarkı adı/sanatçı/bağlantı/not; yanında `Ses kaydı.*` ve
+  `Fotoğraf.*`; aynı isimden birden fazlası `Hatıra 2.txt`; isimsizler `Anonim/`). Kökteki `Hatıra Albümü.html` tüm hatıraları internetsiz tek sayfada gösterir (betik ve dış kaynak yok, metin kaçışlı). Klasör adları
+  Windows'ta yasak karakter ve ayrılmış adlardan arındırılır. Akış halinde üretilir; geçici dosya yazılmaz, yani
   silinmesi gereken arşiv kalıntısı oluşmaz. Kutu başına aynı anda 1, 10 dakikada en fazla 3 indirme
   (süreç içi sınır; çok sunuculu kurulumda Faz 6'da paylaşılan rate limit'e taşınacak).
 - **İstatistikler**: her istekte kaynak tablolardan hesaplanır (ayrı sayaç yok, kayma olmaz); `/api/stats`

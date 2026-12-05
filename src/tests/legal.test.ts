@@ -57,7 +57,8 @@ describe("yasal metinler", () => {
       const d = getDictionary(l);
       const contact = text("contact", l);
       expect(contact).toContain(d.owner.deleteBox);
-      expect(contact).toContain(d.exportZip.button);
+      expect(contact).toContain(d.exportZip.bookButton);
+      expect(contact).toContain(d.exportZip.zipButton);
       expect(contact).toContain(d.owner.report.open);
     }
   });

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { KeyRound, ShieldAlert, Lock, ExternalLink, Trash2, Flag, Download, Globe, EyeOff } from "lucide-react";
+import { KeyRound, ShieldAlert, Lock, ExternalLink, Trash2, Flag, Download, Globe, EyeOff, BookOpen } from "lucide-react";
 import { useI18n } from "@/lib/i18n/client";
 import { format } from "@/lib/i18n";
 import { possessive } from "@/lib/i18n/possessive";
@@ -1135,11 +1135,22 @@ function ExportCard({ slug, deleteAt }: { slug: string; deleteAt: string }) {
       <p className="rounded-2xl border border-accent/40 bg-accent/10 px-4 py-3 text-sm text-cream">
         {format(t.retention, { date: deleteDate })}
       </p>
-      {/* Düz bağlantı: tarayıcı dosyayı akış halinde indirir; çerez yalnız aynı site isteklerinde gider. */}
-      <a href={`/api/owner/export?slug=${encodeURIComponent(slug)}`} download className={`${btnPrimary} gap-2`}>
-        <Download className="h-4 w-4" aria-hidden />
-        {t.button}
-      </a>
+      {/* Düz bağlantılar: tarayıcı dosyayı kendisi indirir; çerez yalnız aynı site isteklerinde gider.
+          Çoğu kişi telefondan girdiği için önce telefonda açılan PDF gelir; ZIP bilgisayar içindir. */}
+      <div className="flex flex-col gap-1.5">
+        <a href={`/api/owner/memory-book?slug=${encodeURIComponent(slug)}`} download className={`${btnPrimary} gap-2`}>
+          <BookOpen className="h-5 w-5" aria-hidden />
+          {t.bookButton}
+        </a>
+        <p className="px-1 text-sm text-muted">{t.bookHint}</p>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <a href={`/api/owner/export?slug=${encodeURIComponent(slug)}`} download className={btnQuiet}>
+          <Download className="h-4 w-4" aria-hidden />
+          {t.zipButton}
+        </a>
+        <p className="px-1 text-sm text-muted">{t.zipHint}</p>
+      </div>
       <p className="text-xs text-muted">{t.note}</p>
     </Card>
   );

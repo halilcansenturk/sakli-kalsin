@@ -392,11 +392,14 @@ const en: Dictionary = {
     view: "Open the public page",
   },
   exportZip: {
-    title: "Download all my memories (ZIP)",
-    body: "Letters, song links, voice recordings and photos in one file. Free.",
-    button: "Download as ZIP",
+    title: "Keep your memories",
+    body: "Two options, both free.",
+    bookButton: "Download the Memory Book (PDF)",
+    bookHint: "Opens with one tap on your phone. Letters, photos and songs in one book you can print or send.",
+    zipButton: "Download all files (ZIP)",
+    zipHint: "For computers: voice recordings, photos, the Memory Book and a Memory Album that opens offline. Extract the ZIP first, then open it.",
     note: "The downloaded file stays on your device and can't be taken back; share it carefully.",
-    retention: "Your box will be permanently deleted from our site at the end of {date}. To keep your memories, download the ZIP before then.",
+    retention: "Your box will be permanently deleted from our site at the end of {date}. To keep your memories, download them before then.",
   },
   publicMemories: {
     title: "Memories left for {name}",

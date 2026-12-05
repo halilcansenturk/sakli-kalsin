@@ -392,11 +392,14 @@ const tr = {
     view: "Herkese açık sayfayı aç",
   },
   exportZip: {
-    title: "Tüm hatıralarımı indir (ZIP)",
-    body: "Yazılar, şarkı bağlantıları, ses kayıtları ve fotoğraflar tek dosyada. Ücretsiz.",
-    button: "ZIP olarak indir",
+    title: "Hatıralarını sakla",
+    body: "İki seçenek, ikisi de ücretsiz.",
+    bookButton: "Anı Defteri'ni indir (PDF)",
+    bookHint: "Telefonda tek dokunuşla açılır. Mektuplar, fotoğraflar ve şarkılar bir defterde; yazdırabilir, gönderebilirsin.",
+    zipButton: "Tüm dosyaları indir (ZIP)",
+    zipHint: "Bilgisayar için: ses kayıtları, fotoğraflar, Anı Defteri ve internetsiz açılan Hatıra Albümü. Önce ZIP'i ayıkla, sonra aç.",
     note: "İndirilen dosya cihazında kalır ve geri alınamaz; paylaşırken dikkat et.",
-    retention: "Kutun {date} gününün sonunda sitemizden kalıcı olarak silinecek. Hatıraları saklamak istiyorsan o tarihe kadar ZIP'i indir.",
+    retention: "Kutun {date} gününün sonunda sitemizden kalıcı olarak silinecek. Hatıralarını saklamak istiyorsan o tarihe kadar indir.",
   },
   publicMemories: {
     title: "{name} için bırakılan hatıralar",

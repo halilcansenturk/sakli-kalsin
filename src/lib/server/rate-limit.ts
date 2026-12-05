@@ -49,6 +49,8 @@ export const LIMITS = {
   adminApi: { bucket: "adm_api", max: 300, windowMs: 10 * M },
   /** ZIP: kutu başına 10 dakikada 3. */
   exportBox: { bucket: "export_box", max: 3, windowMs: 10 * M },
+  /** Anı Defteri (PDF): kutu başına 10 dakikada 5 (bellekte üretilir). */
+  memoryBook: { bucket: "memory_book", max: 5, windowMs: 10 * M },
 } as const satisfies Record<string, Limit>;
 
 export function limitKey(ctx: Ctx, bucket: string, subject: string): string {

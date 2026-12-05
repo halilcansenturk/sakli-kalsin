@@ -64,6 +64,11 @@ const privateHeaders = [
 const nextConfig: NextConfig = {
   cacheComponents: true,
   serverExternalPackages: ["@electric-sql/pglite", "postgres"],
+  // Anı Defteri PDF'ine gömülen yazı tipleri dosyadan okunur; dağıtım paketine dahil edilmeli.
+  outputFileTracingIncludes: {
+    "/api/owner/memory-book": ["./assets/fonts/*.ttf"],
+    "/api/owner/export": ["./assets/fonts/*.ttf"],
+  },
   partialPrefetching: true,
   poweredByHeader: false,
   turbopack: {
