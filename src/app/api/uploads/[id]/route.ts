@@ -3,6 +3,7 @@ import { requestContext } from "@/lib/server/context";
 import { AppError } from "@/lib/server/errors";
 import { assertSameOrigin, handle, json } from "@/lib/server/http";
 import { MEDIA_LIMITS } from "@/lib/server/media";
+import { isInProcessStorage } from "@/lib/server/storage";
 import { receiveLocalUpload } from "@/lib/server/uploads";
 
 /**
@@ -14,7 +15,7 @@ export async function PUT(req: NextRequest, rc: RouteContext<"/api/uploads/[id]"
     assertSameOrigin(req, false);
     const { id } = await rc.params;
     const ctx = await requestContext();
-    if (ctx.storage.kind === "supabase") throw new AppError("not_found");
+    if (!isInProcessStorage(ctx.storage)) throw new AppError("not_found");
     const declared = Number(req.headers.get("content-length") ?? "0");
     if (declared > MEDIA_LIMITS.audio.maxBytes) throw new AppError("payload_too_large");
     const data = Buffer.from(await req.arrayBuffer());

@@ -68,10 +68,18 @@ export function checkEnv(env, opts = {}) {
     else seen.set(env[n], n);
   }
 
-  // --- Supabase Storage ---
-  if (!has(env.SUPABASE_URL)) err("SUPABASE_URL", "tanımlı değil (medya yüklenemez, uygulama açılmaz)");
-  else if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(env.SUPABASE_URL.trim())) warn("SUPABASE_URL", "beklenen biçim https://<proje>.supabase.co");
-  if (!has(env.SUPABASE_SERVICE_ROLE_KEY)) err("SUPABASE_SERVICE_ROLE_KEY", "tanımlı değil");
+  // --- Özel dosya deposu: Cloudflare R2 (önerilen) ya da Supabase Storage ---
+  const R2 = ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"];
+  if (R2.some((n) => has(env[n]))) {
+    // Yarım R2 ayarı sessizce Supabase'e düşmesin: hepsi birden gerekir.
+    for (const n of R2) if (!has(env[n])) err(n, "tanımlı değil (R2 ayarı yarım; dosya deposu açılmaz)");
+    if (has(env.R2_ACCOUNT_ID) && !/^[0-9a-f]{32}$/.test(env.R2_ACCOUNT_ID.trim())) warn("R2_ACCOUNT_ID", "beklenen biçim 32 karakterlik onaltılık hesap kimliği");
+    if (has(env.R2_BUCKET) && !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(env.R2_BUCKET.trim())) err("R2_BUCKET", "geçersiz kova adı");
+  } else {
+    if (!has(env.SUPABASE_URL)) err("SUPABASE_URL", "tanımlı değil (dosya deposu yok: R2_* ya da Supabase Storage gerekir)");
+    else if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(env.SUPABASE_URL.trim())) warn("SUPABASE_URL", "beklenen biçim https://<proje>.supabase.co");
+    if (!has(env.SUPABASE_SERVICE_ROLE_KEY)) err("SUPABASE_SERVICE_ROLE_KEY", "tanımlı değil");
+  }
 
   // --- E-posta (Resend) ---
   if (!has(env.RESEND_API_KEY) || !has(env.MAIL_FROM)) {

@@ -57,7 +57,7 @@ açma/tekrar gizleme, salt okunur herkese açık hatıra sayfası, ücretsiz ZIP
 ## Teknoloji
 
 Next.js 16.5 (App Router, Cache Components, Turbopack) · React 19.3 · TypeScript (strict) ·
-Tailwind CSS 4.3 · Zod 4 · Lucide · Vitest 5. Sonraki fazlar: Supabase, Resend, Playwright.
+Tailwind CSS 4.3 · Zod 4 · Lucide · Vitest 5 · Supabase Postgres · Cloudflare R2 (medya). Sonraki: Resend, Playwright.
 
 > Not: Bu Next.js sürümünün güncel dokümantasyonu `node_modules/next/dist/docs/` altındadır (bkz. `AGENTS.md`).
 
@@ -73,14 +73,40 @@ npm run dev        # http://localhost:3000
 migration'ları otomatik uygular; sırlar boşsa `.data/dev-secrets.json` içinde üretilir. `.data/` Git'e girmez.
 Production'da `DATABASE_URL` ve üç sır zorunludur; eksikse sunucu açılmaz.
 
-### Supabase'e bağlanma
+### Supabase'e bağlanma (yapıldı: 6 Aralık 2026)
 
-1. Supabase projesi oluştur (bölge: Frankfurt `eu-central-1` önerilir).
-2. Project Settings → Database → Connection string → **Transaction pooler** (port 6543) adresini
-   `.env.local` içindeki `DATABASE_URL`'e yaz.
-3. Sırları üret ve `.env.local`'e yaz:
-   `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"` (her biri için ayrı).
-4. `npm run db:migrate` — `supabase/migrations/*.sql` dosyalarını uygular (tekrar çalıştırmak güvenli).
+Proje `sakli-kalsin`, bölge **West EU (Ireland) `eu-west-1`**, ücretsiz plan, Data API kapalı.
+Bağlantı bilgileri `.env.production.local` içinde (Git'e girmez; `npm run dev` bu dosyayı okumaz,
+yerel geliştirme PGlite ile devam eder).
+
+1. Connect → Direct → **Transaction pooler** (port 6543) adresi → `DATABASE_URL`.
+2. Sırları üret: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"` (her biri için ayrı).
+3. `node --env-file=.env.production.local scripts/migrate.mjs` — `supabase/migrations/*.sql` dosyalarını
+   uygular (tekrar çalıştırmak güvenli). 10 migration uygulandı; 30 tablonun hepsinde RLS açık.
+
+### Dosya deposu: Cloudflare R2 (önerilen) ya da Supabase Storage
+
+Fotoğraf ve sesler veritabanında değil, private bir kovada tutulur. Uygulama `R2_*` değişkenleri
+tanımlıysa **Cloudflare R2**, yoksa **Supabase Storage** kullanır (`src/lib/server/storage.ts`).
+R2 önerilir: ücretsiz planda 10 GB alan ve **ücretsiz indirme trafiği** (açılış gecesi medya trafiği
+ücret çıkarmaz); Supabase ücretsiz planı 1 GB alan ve ~5 GB/ay trafik verir.
+
+- R2 erişimi AWS SigV4 imzalı kısa ömürlü adreslerle yapılır (`src/lib/server/r2.ts`, SDK yok; imzalama
+  AWS'nin belgelenmiş örneğiyle test edilir). Tarayıcı yükleme adresi içerik türü ve boyuna imzalıdır.
+- **R2 kurulumu:**
+  1. Cloudflare → R2 → kova oluştur: ad `memory-media`, konum ipucu **Western Europe (WEUR)**,
+     herkese açık erişim **kapalı** (r2.dev ve özel alan adı bağlama yok).
+  2. R2 → Manage API tokens → **Object Read & Write**, yalnız `memory-media` kovası → `R2_ACCESS_KEY_ID`,
+     `R2_SECRET_ACCESS_KEY`. Hesap kimliği (32 karakter) → `R2_ACCOUNT_ID`.
+  3. Kova → Settings → **CORS policy** (site adresini yaz; geliştirmede localhost da eklenebilir):
+     ```json
+     [{ "AllowedOrigins": ["https://ALAN-ADI"], "AllowedMethods": ["GET", "PUT"],
+        "AllowedHeaders": ["content-type"], "MaxAgeSeconds": 3600 }]
+     ```
+- **Supabase Storage** (yedek seçenek): private kova `memory-media`, 5 MB sınır, yalnız `audio/*`,
+  `image/jpeg|png|webp` (6 Aralık 2026'da oluşturuldu ve denendi). Yeni `sb_secret_` anahtarları desteklenir.
+- Hangi depo seçilirse seçilsin CSP (`next.config.ts`) depo kökenini img/media/connect kaynaklarına ekler;
+  kutu sahibinin `/api/media` yönlendirmesi bu sayede çalışır.
 
 Windows'ta Next telemetrisi `AppData` altına yazamıyorsa `NEXT_TELEMETRY_DISABLED=1` ortam değişkenini
 ayarlayın (`.env.example` içinde de var; `next build` öncesinde kabukta tanımlı olması gerekir).

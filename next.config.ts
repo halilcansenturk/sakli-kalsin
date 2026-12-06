@@ -10,8 +10,15 @@ const origin = (u?: string) => {
   }
 };
 const TURNSTILE = "https://challenges.cloudflare.com";
-// Supabase Storage'a doğrudan (imzalı URL ile) yükleme yapılır.
-const storageOrigin = origin(process.env.SUPABASE_URL);
+// Özel medya deposu (R2 ya da Supabase Storage): tarayıcı imzalı adreslerle doğrudan yükler ve
+// kutu sahibi fotoğraf/sesi oradan alır (/api/media yönlendirmesi). CSP yönlendirme hedefini de
+// denetlediği için depo kökeni img/media/connect kaynaklarına eklenir.
+const r2Account = process.env.R2_ACCOUNT_ID?.trim();
+const storageOrigin =
+  r2Account && process.env.R2_ACCESS_KEY_ID && process.env.R2_SECRET_ACCESS_KEY
+    ? `https://${r2Account}.r2.cloudflarestorage.com`
+    : origin(process.env.SUPABASE_URL);
+const st = storageOrigin ? ` ${storageOrigin}` : "";
 
 /**
  * İçerik Güvenliği Politikası. Nonce'suz sürüm: Partial Prerendering/Cache Components ile
@@ -26,10 +33,10 @@ function buildCsp(ads: boolean) {
     "default-src 'self'",
     `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} ${TURNSTILE}${a("script")}`,
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: blob:${a("img")}`,
-    "media-src 'self' blob:",
+    `img-src 'self' data: blob:${st}${a("img")}`,
+    `media-src 'self' blob:${st}`,
     "font-src 'self'",
-    `connect-src 'self' ${TURNSTILE}${storageOrigin ? ` ${storageOrigin}` : ""}${isDev ? " ws:" : ""}${a("connect")}`,
+    `connect-src 'self' ${TURNSTILE}${st}${isDev ? " ws:" : ""}${a("connect")}`,
     // Arka plan müziği (♪ düğmesi) youtube-nocookie gömülü oynatıcısıyla çalar.
     `frame-src ${TURNSTILE} https://www.youtube-nocookie.com${a("frame")}`,
     "frame-ancestors 'none'",

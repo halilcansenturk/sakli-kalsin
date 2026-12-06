@@ -8,7 +8,7 @@ import { AppError } from "./errors";
 import { assertNotPaused } from "./settings";
 import { AUDIO_MIMES, MEDIA_LIMITS, MediaError, PHOTO_INPUT_MIMES, processAudio, processPhoto } from "./media";
 import { isValidSlug } from "./slug";
-import type { UploadTarget } from "./storage";
+import { isInProcessStorage, type UploadTarget } from "./storage";
 
 /**
  * Yükleme akışı (Vercel istek gövdesi sınırına takılmadan):
@@ -73,7 +73,7 @@ export async function createUploadIntent(
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
     [id, box.id, kind, tokenHash(ctx, token), objectPath, mime, maxBytes, ctx.now, new Date(ctx.now.getTime() + INTENT_MINUTES * 60_000)],
   );
-  const upload = await ctx.storage.createUploadTarget(objectPath, mime, id);
+  const upload = await ctx.storage.createUploadTarget(objectPath, mime, id, size);
   return { uploadId: id, uploadToken: token, maxBytes, upload };
 }
 
@@ -88,7 +88,7 @@ async function findIntent(ctx: Ctx, id: string, token: string, q: Queryable = ct
 
 /** Yalnız yerel/bellek depolamada: tarayıcının PUT ettiği dosyayı staging'e yazar. */
 export async function receiveLocalUpload(ctx: Ctx, id: string, token: string | null, data: Buffer) {
-  if (ctx.storage.kind === "supabase") throw new AppError("not_found");
+  if (!isInProcessStorage(ctx.storage)) throw new AppError("not_found");
   const intent = await findIntent(ctx, id, token ?? "");
   if (!intent || intent.status !== "pending" || new Date(intent.expires_at) <= ctx.now) throw new AppError("unauthorized");
   if (!data.length) throw new AppError("invalid_input", { [intent.kind]: "mediaMissing" });
