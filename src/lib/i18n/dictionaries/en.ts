@@ -461,6 +461,11 @@ const en: Dictionary = {
     },
     inline: { terms: "terms of use", privacy: "privacy notice", guidelines: "community guidelines" },
   },
+  easterEgg: {
+    label: "Golden snowflake",
+    title: "The golden snowflake is in your hands.",
+    body: "I hope 2027 brings you far more memories worth keeping than moments you'd rather forget.",
+  },
   dev: {
     banner: "MOCK — Development preview. The data on this screen is sample data, not real, and this page doesn't exist in production.",
     title: "Screen previews (Phase 1)",

@@ -87,6 +87,44 @@ fieldset {
   100% { transform: translate3d(var(--drift, 20px), 110vh, 0); opacity: 0.2; }
 }
 
+/* Easter egg: altın kar tanesi (GoldenFlake). Yavaş düşer ki yakalanabilsin; 44 px dokunma alanı. */
+.sk-golden {
+  position: fixed;
+  top: 0;
+  z-index: 40;
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  margin-left: -22px;
+  border-radius: 9999px;
+  cursor: pointer;
+  animation: sk-golden-fall 16s linear forwards;
+  filter: drop-shadow(0 0 8px rgb(254 218 117 / 0.6));
+}
+.sk-golden img {
+  width: 34px;
+  height: 34px;
+  animation: sk-golden-spin 6s ease-in-out infinite;
+  pointer-events: none;
+}
+.sk-golden:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+@keyframes sk-golden-fall {
+  0% { transform: translate3d(0, -60px, 0); opacity: 0; }
+  6% { opacity: 1; }
+  50% { transform: translate3d(var(--drift, 20px), 50vh, 0); }
+  94% { opacity: 1; }
+  100% { transform: translate3d(0, calc(100vh + 60px), 0); opacity: 0; }
+}
+@keyframes sk-golden-spin {
+  0%, 100% { transform: rotate(-12deg); }
+  50% { transform: rotate(12deg); }
+}
+
 .sk-star {
   animation: sk-star 4.5s ease-in-out infinite;
   filter: drop-shadow(0 0 10px rgb(254 218 117 / 0.55));
@@ -203,5 +241,5 @@ fieldset {
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
-  .sk-snow { display: none; }
+  .sk-snow, .sk-golden { display: none; }
 }

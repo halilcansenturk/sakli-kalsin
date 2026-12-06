@@ -461,6 +461,11 @@ const tr = {
     },
     inline: { terms: "kullanım koşullarını", privacy: "gizlilik metnini", guidelines: "topluluk kurallarını" },
   },
+  easterEgg: {
+    label: "Altın kar tanesi",
+    title: "Altın kar avucunun içinde.",
+    body: "Umarım 2027, unutmak istediğin anılardan çok, saklamak isteyeceğin hatıralarla dolu olur.",
+  },
   dev: {
     banner: "MOCK — Geliştirme önizlemesi. Bu ekrandaki veriler örnektir, gerçek değildir ve production'da bu sayfa yoktur.",
     title: "Ekran önizlemeleri (Faz 1)",

@@ -6,6 +6,7 @@ import "../globals.css";
 import { getDictionary } from "@/lib/i18n";
 import { isLocale, locales } from "@/lib/i18n/config";
 import { I18nProvider } from "@/lib/i18n/client";
+import { GoldenFlake } from "@/components/landing/GoldenFlake";
 import { Snow } from "@/components/landing/Snow";
 import { AmbientMusicProvider } from "@/components/ui/AmbientMusic";
 
@@ -62,6 +63,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
         <Snow />
         <I18nProvider locale={l} dict={dict}>
           <AmbientMusicProvider>{children}</AmbientMusicProvider>
+          <GoldenFlake />
         </I18nProvider>
       </body>
     </html>
