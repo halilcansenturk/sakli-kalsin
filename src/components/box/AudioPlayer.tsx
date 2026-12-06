@@ -7,8 +7,8 @@ import { useI18n } from "@/lib/i18n/client";
 /**
  * Sade ses oynatıcı: sarı oynat/duraklat düğmesi, kaydın GERÇEK ses dalgasından çizilen çubuklar
  * (çalınan kısım sarı) ve "0:28 / 0:59" süre.
- * - Dalga, dosya OfflineAudioContext ile çözülerek hesaplanır (canlı AudioContext sayısı sınırına
- *   takılmaz). Çözülemezse (eski tarayıcı, desteklenmeyen biçim) düz ilerleme çubuğu gösterilir;
+ * - Dosya bir kez indirilir; dalga OfflineAudioContext ile ondan hesaplanır, oynatıcı da aynı veriyi
+ *   çalar (canlı AudioContext sayısı sınırına takılmaz). Çözülemezse (eski tarayıcı, desteklenmeyen biçim) düz ilerleme çubuğu gösterilir;
  *   uydurma dalga çizilmez.
  * - Konum, çubukların üzerindeki görünmez <input type="range"> ile değişir: dokun/sürükle, klavyede
  *   oklar (1 sn), Home/End. Ekran okuyucu "0:28 / 0:59" okur.
@@ -24,48 +24,95 @@ function clock(s: number): string {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
 }
 
-async function decodePeaks(src: string, signal: AbortSignal): Promise<{ peaks: number[]; duration: number } | null> {
+function decodePeaks(buf: ArrayBuffer): Promise<{ peaks: number[]; duration: number } | null> {
   const OAC =
-    typeof window !== "undefined"
-      ? (window.OfflineAudioContext ?? (window as unknown as { webkitOfflineAudioContext?: typeof OfflineAudioContext }).webkitOfflineAudioContext)
-      : undefined;
-  if (!OAC) return null;
-  const res = await fetch(src, { signal, credentials: "same-origin" });
-  if (!res.ok) return null;
-  const buf = await res.arrayBuffer();
-  const ctx = new OAC(1, 1, 44100);
-  const audio = await ctx.decodeAudioData(buf);
-  const data = audio.getChannelData(0);
-  const size = Math.floor(data.length / BARS) || 1;
-  const raw: number[] = [];
-  for (let b = 0; b < BARS; b++) {
-    let sum = 0;
-    const start = b * size;
-    for (let i = start; i < start + size && i < data.length; i++) sum += data[i] * data[i];
-    raw.push(Math.sqrt(sum / size));
-  }
-  const max = Math.max(...raw, 1e-6);
-  return { peaks: raw.map((v) => Math.max(0.12, v / max)), duration: audio.duration };
+    window.OfflineAudioContext ?? (window as unknown as { webkitOfflineAudioContext?: typeof OfflineAudioContext }).webkitOfflineAudioContext;
+  if (!OAC) return Promise.resolve(null);
+  return new OAC(1, 1, 44100).decodeAudioData(buf).then((audio) => {
+    const data = audio.getChannelData(0);
+    const size = Math.floor(data.length / BARS) || 1;
+    const raw: number[] = [];
+    for (let b = 0; b < BARS; b++) {
+      let sum = 0;
+      const start = b * size;
+      for (let i = start; i < start + size && i < data.length; i++) sum += data[i] * data[i];
+      raw.push(Math.sqrt(sum / size));
+    }
+    const max = Math.max(...raw, 1e-6);
+    return { peaks: raw.map((v) => Math.max(0.12, v / max)), duration: audio.duration };
+  });
 }
 
-export function AudioPlayer({ src, durationMs }: { src: string; durationMs?: number }) {
+/** Kaynak değişince (yeniden kayıt) oynatıcı baştan kurulur; eski kaynağın durumu taşınmaz. */
+export function AudioPlayer(props: { src: string; durationMs?: number }) {
+  return <Player key={props.src} {...props} />;
+}
+
+function Player({ src, durationMs }: { src: string; durationMs?: number }) {
   const { dict } = useI18n();
+  const root = useRef<HTMLDivElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
   const raf = useRef<number | null>(null);
+  /** Oynatıcıya verilen adres (bir kez atanır). */
+  const assigned = useRef(false);
+  const startLoad = useRef<() => void>(() => {});
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [mediaDuration, setMediaDuration] = useState(0);
-  const [wave, setWave] = useState<{ src: string; peaks: number[]; duration: number } | null>(null);
+  const [wave, setWave] = useState<{ peaks: number[]; duration: number } | null>(null);
 
-  // Dalga: kaynak değişince yeniden hesaplanır; sonuç kaynağa bağlı tutulur (eski kaynağın dalgası gösterilmez).
+  const assign = (url: string) => {
+    const a = audio.current;
+    if (!a || assigned.current) return;
+    assigned.current = true;
+    a.src = url;
+  };
+
+  /*
+   * Dosya TEK KEZ indirilir: hem dalga bundan çizilir hem de oynatıcı aynı veriyi (yerel blob) çalar.
+   * İndirme, oynatıcı ekrana yaklaşınca başlar; uzun kutularda görünmeyen kayıtlar indirilmez.
+   * İndirme başarısız olursa oynatıcı dosyayı doğrudan akıtır, dalga yerine düz çubuk görünür.
+   */
   useEffect(() => {
+    const el = root.current;
     const ctrl = new AbortController();
-    decodePeaks(src, ctrl.signal)
-      .then((r) => {
-        if (r && !ctrl.signal.aborted) setWave({ src, ...r });
-      })
-      .catch(() => {});
-    return () => ctrl.abort();
+    let objectUrl: string | null = null;
+    let started = false;
+    const load = () => {
+      if (started) return;
+      started = true;
+      fetch(src, { signal: ctrl.signal, credentials: "same-origin" })
+        .then(async (res) => {
+          if (!res.ok) throw new Error("media");
+          const buf = await res.arrayBuffer();
+          objectUrl = URL.createObjectURL(new Blob([buf], { type: res.headers.get("content-type") ?? "" }));
+          assign(objectUrl);
+          const r = await decodePeaks(buf).catch(() => null);
+          if (r && !ctrl.signal.aborted) setWave(r);
+        })
+        .catch(() => {
+          if (!ctrl.signal.aborted) assign(src);
+        });
+    };
+    startLoad.current = load;
+    let io: IntersectionObserver | null = null;
+    if (el && typeof IntersectionObserver !== "undefined") {
+      io = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((e) => e.isIntersecting)) {
+            io?.disconnect();
+            load();
+          }
+        },
+        { rootMargin: "400px 0px" },
+      );
+      io.observe(el);
+    } else load();
+    return () => {
+      io?.disconnect();
+      ctrl.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
   }, [src]);
 
   // Başka bir oynatıcı başlarsa bu duraklar.
@@ -80,9 +127,8 @@ export function AudioPlayer({ src, durationMs }: { src: string; durationMs?: num
     };
   }, []);
 
-  const peaks = wave?.src === src ? wave.peaks : null;
-  const duration =
-    mediaDuration > 0 ? mediaDuration : durationMs && durationMs > 0 ? durationMs / 1000 : wave?.src === src ? wave.duration : 0;
+  const peaks = wave?.peaks ?? null;
+  const duration = mediaDuration > 0 ? mediaDuration : durationMs && durationMs > 0 ? durationMs / 1000 : (wave?.duration ?? 0);
   const progress = duration > 0 ? Math.min(1, time / duration) : 0;
 
   const tick = () => {
@@ -106,12 +152,17 @@ export function AudioPlayer({ src, durationMs }: { src: string; durationMs?: num
   const toggle = () => {
     const a = audio.current;
     if (!a) return;
+    // İndirme bitmeden basıldıysa beklemeden doğrudan akıt; dalga arkada hazırlanmaya devam eder.
+    if (!assigned.current) {
+      startLoad.current();
+      assign(src);
+    }
     if (a.paused) void a.play().catch(() => {});
     else a.pause();
   };
   const seek = (s: number) => {
     const a = audio.current;
-    if (!a) return;
+    if (!a || !assigned.current) return;
     a.currentTime = s;
     setTime(s);
   };
@@ -123,7 +174,7 @@ export function AudioPlayer({ src, durationMs }: { src: string; durationMs?: num
   const label = `${clock(time)} / ${clock(duration)}`;
 
   return (
-    <div className="flex w-full min-w-0 max-w-96 items-center gap-3">
+    <div ref={root} className="flex w-full min-w-0 max-w-96 items-center gap-3">
       <button
         type="button"
         onClick={toggle}
@@ -169,7 +220,6 @@ export function AudioPlayer({ src, durationMs }: { src: string; durationMs?: num
 
       <audio
         ref={audio}
-        src={src}
         preload="metadata"
         onPlay={onPlay}
         onPause={onStop}

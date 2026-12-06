@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -10,7 +11,7 @@ import { deleteOwnMemory, editMemory, getSenderView, submitMemory } from "@/lib/
 import { MediaError, processAudio, processPhoto } from "@/lib/server/media";
 import { authorizeMedia } from "@/lib/server/media-access";
 import { createUploadIntent, receiveLocalUpload, sweepStorage } from "@/lib/server/uploads";
-import { createMemoryStorage } from "@/lib/server/storage";
+import { createLocalStorage, createMemoryStorage } from "@/lib/server/storage";
 import { getCampaignStats } from "@/lib/server/stats";
 import { BEFORE, UNLOCK, ctxAt, freshDb } from "./helpers/db";
 
@@ -207,6 +208,39 @@ describe("yükleme yetkisi ve hatıraya bağlama", () => {
     expect(await code(authorizeMedia(after(), b.slug, id, undefined, r.senderSessionToken))).toBe("not_found");
     const open = await getOwnerView(after(), b.slug, b.ownerSessionToken);
     expect(open.state === "open" && open.memories[0].audio?.id).toBe(id);
+  });
+
+  it("yalnız açılmış kutunun sahibi doğrudan depo adresi alır; herkese açık ve gönderici sunucudan okur", async () => {
+    const b = await createBox(before(), { displayName: "Kitle", email: "" }, null);
+    const audio = await upload(b.slug, "audio", fx("voice-5s.webm"), "audio/webm");
+    const r = await submitMemory(before(), b.slug, undefined, { audio }, null);
+    const sv = await getSenderView(before(), b.slug, r.senderSessionToken);
+    if (sv.state !== "editable" || !sv.audio) throw new Error("beklenmedik");
+    expect((await authorizeMedia(before(), b.slug, sv.audio.id, undefined, r.senderSessionToken)).audience).toBe("sender");
+    expect((await authorizeMedia(after(), b.slug, sv.audio.id, b.ownerSessionToken, undefined)).audience).toBe("owner");
+  });
+
+  it("yerel imzalı okuma adresi: doğru imza okunur; değiştirilen, süresi dolan veya başka dosyaya taşınan imza reddedilir", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "sk-storage-"));
+    try {
+      const local = createLocalStorage(dir);
+      const p = "media/0123456789/abc.webm";
+      await local.put(p, Buffer.from("ses"), "audio/webm");
+      const url = await local.signedReadUrl!(p, "audio/webm", 60);
+      const q = new URL(url!, "http://x").searchParams;
+      const [m, e, sig] = [q.get("m")!, Number(q.get("e")), q.get("s")!];
+      expect(q.get("p")).toBe(p);
+      expect((await local.readSigned(p, m, e, sig, Date.now()))?.toString()).toBe("ses");
+      expect(await local.readSigned(p, m, e, sig.slice(0, -1) + (sig.endsWith("A") ? "B" : "A"), Date.now())).toBeNull();
+      expect(await local.readSigned(p, "text/html", e, sig, Date.now())).toBeNull();
+      expect(await local.readSigned(p, m, e + 1000, sig, Date.now())).toBeNull();
+      expect(await local.readSigned(p, m, e, sig, e + 1)).toBeNull();
+      expect(await local.readSigned("media/0123456789/other.webm", m, e, sig, Date.now())).toBeNull();
+      // Başka bir süreç (yeniden başlatılan sunucu) bu imzayı tanımaz.
+      expect(await createLocalStorage(dir).readSigned(p, m, e, sig, Date.now())).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("silme: gönderici/sahip silmesi ve kutu silme dosyaları depodan kaldırır", async () => {

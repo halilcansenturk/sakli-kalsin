@@ -16,11 +16,19 @@ type Props = {
   size?: "lg" | "sm";
 };
 
+/**
+ * Gece yarısı herkes aynı saniyede sıfıra ulaşır. Saat doğrulaması ve sayfa yenilemesi bu kadar
+ * rastgele bir süreye yayılır; böylece sunucuya tek bir dalga yerine birkaç saniyelik akış gelir.
+ * Bekleme sırasında ekranda "Açılış doğrulanıyor" yazar. Yalnız ilk denemede beklenir.
+ */
+const ZERO_SPREAD_MS = 8_000;
+
 export function Countdown({ unlockAt, timeZone, onReachedZero, size = "lg" }: Props) {
   const { dict, locale } = useI18n();
   const [verifying, setVerifying] = useState(false);
   const verifyingRef = useRef(false);
   const verifiedRef = useRef(false);
+  const spreadRef = useRef(false);
 
   const { now, clock } = useServerNow(1000, (n, c) => {
     const t = Date.parse(c.unlockAt ?? unlockAt);
@@ -28,7 +36,9 @@ export function Countdown({ unlockAt, timeZone, onReachedZero, size = "lg" }: Pr
     // Geri sayım sıfırlandı: sunucu saatini yeniden doğrula, sonra haber ver.
     verifyingRef.current = true;
     setVerifying(true);
-    syncServerClock(true).then((fresh) => {
+    const wait = spreadRef.current ? 0 : Math.random() * ZERO_SPREAD_MS;
+    spreadRef.current = true;
+    new Promise((r) => setTimeout(r, wait)).then(() => syncServerClock(true)).then((fresh) => {
       verifyingRef.current = false;
       if (fresh.status === "synced" && Date.now() + fresh.offsetMs >= t) {
         verifiedRef.current = true;

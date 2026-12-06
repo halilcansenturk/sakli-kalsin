@@ -1,4 +1,5 @@
 import "server-only";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -18,6 +19,12 @@ export interface Storage {
   get(objectPath: string): Promise<Buffer | null>;
   put(objectPath: string, data: Buffer, contentType: string): Promise<void>;
   remove(objectPaths: string[]): Promise<void>;
+  /**
+   * Yetki ve tarih kontrolü GEÇTİKTEN sonra tarayıcının dosyayı doğrudan depodan alacağı, kısa ömürlü,
+   * tek nesneye bağlı okuma adresi. Yoksa dosya sunucu üzerinden verilir (bellek içi test deposu).
+   * Açılış gecesi yükü böylece uygulama sunucusundan depoya geçer.
+   */
+  signedReadUrl?(objectPath: string, contentType: string, seconds: number): Promise<string | null>;
 }
 
 export const BUCKET = "memory-media";
@@ -49,13 +56,34 @@ export function createMemoryStorage(): Storage & { objects: Map<string, Buffer> 
   };
 }
 
-export function createLocalStorage(root: string): Storage {
+/** Yerel depo, Supabase'in imzalı okuma adresini taklit eder (yalnız geliştirme; production'da yerel depo yoktur). */
+export type LocalStorage = Storage & {
+  readSigned(objectPath: string, contentType: string, expires: number, sig: string, now: number): Promise<Buffer | null>;
+};
+
+export function createLocalStorage(root: string): LocalStorage {
   const file = (p: string) => {
     assertPath(p);
     return path.join(root, ...p.split("/"));
   };
+  // İmza anahtarı yalnız bu süreçte yaşar; sunucu yeniden başlayınca eski adresler geçersizleşir.
+  const key = randomBytes(32);
+  const sign = (p: string, mime: string, exp: number) => createHmac("sha256", key).update([p, mime, exp].join("|")).digest("base64url");
   return {
     kind: "local",
+    async signedReadUrl(p, contentType, seconds) {
+      assertPath(p);
+      const exp = Date.now() + seconds * 1000;
+      const q = new URLSearchParams({ p, m: contentType, e: String(exp), s: sign(p, contentType, exp) });
+      return `/api/dev-media?${q}`;
+    },
+    async readSigned(p, mime, exp, sig, now) {
+      if (!(exp > now)) return null;
+      const want = Buffer.from(sign(p, mime, exp));
+      const got = Buffer.from(sig);
+      if (want.length !== got.length || !timingSafeEqual(want, got)) return null;
+      return this.get(p);
+    },
     async createUploadTarget(p, contentType, intentId) {
       assertPath(p);
       // Yerel modda yükleme bu uygulamanın kendi uç noktasına gider (yalnız geliştirme).
@@ -93,6 +121,11 @@ export async function createSupabaseStorage(url: string, serviceKey: string): Pr
       const { data, error } = await bucket().createSignedUploadUrl(p);
       if (error || !data) throw new Error("storage_sign_failed");
       return { url: data.signedUrl, method: "PUT", headers: { "content-type": contentType, "x-upsert": "false" } };
+    },
+    async signedReadUrl(p, _contentType, seconds) {
+      assertPath(p);
+      const { data, error } = await bucket().createSignedUrl(p, seconds);
+      return error || !data ? null : data.signedUrl;
     },
     async get(p) {
       assertPath(p);

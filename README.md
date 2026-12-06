@@ -240,6 +240,16 @@ Hata ekranları:
 - **Duman testi:** `npm run smoke [-- URL]`. Yalnız okur.
 - **Yük testi:** `npm run load-test`. Yalnız okuma uçlarına istek atar; uzak adres için `--confirm-remote` gerekir.
 - Zamanlayıcı uçlarında `maxDuration = 60` tanımlı (kapasite ölçümüne göre).
+- **Açılış gecesi medya yükü:** Kutu sahibinin fotoğraf ve ses istekleri yetki ve tarih kontrolünden sonra
+  120 saniyelik imzalı Supabase adresine yönlendirilir (302). Dosya trafiği uygulama sunucusundan geçmez.
+  Herkese açık sayfa ve gönderici önizlemesi sunucudan okumaya devam eder; böylece gizlenen içerik hemen
+  kapanır. Geliştirmede `/api/dev-media` aynı akışı yerel depoyla taklit eder (production'da 404).
+  Ses oynatıcı dosyayı ekrana yaklaşınca bir kez indirir; dalga ve çalma aynı veriden gelir.
+- **Gece yarısı dalgası:** Geri sayım sıfıra inince saat doğrulaması ve sayfa yenilemesi 0–8 saniyeye
+  rastgele yayılır.
+- **Açılış testi (5 Aralık 2026, geliştirme sunucusu, 20 hatıralı kutu, 100 kişi aynı anda):** hata yok.
+  Sunucudan geçen veri 70 MB'tan 15 MB'a, depodan okunan veri 55 MB'tan 31 MB'a, toplam süre 65 sn'den
+  48 sn'ye indi. Geliştirme sunucusu tek süreç ve tek bağlantılı PGlite olduğundan süreler production'ı göstermez.
 
 ### Kapasite ölçümü (4 Aralık 2026, `CAPACITY_BOXES=1000 CAPACITY_SEND_MS=150 npm run test:capacity`)
 

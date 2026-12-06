@@ -5,7 +5,8 @@ import { isValidSlug, ownerBox } from "./boxes";
 import { senderSession } from "./memories";
 import { PUBLIC_MEMORY_SQL } from "./public-box";
 
-export type MediaFile = { path: string; mime: string; size: number };
+/** `audience`: kimin adına okunduğu. Yalnız sahip, dosyayı kısa ömürlü doğrudan depo adresinden alır. */
+export type MediaFile = { path: string; mime: string; size: number; audience: "owner" | "public" | "sender" };
 
 /**
  * Bir medya dosyasını kim okuyabilir:
@@ -34,7 +35,7 @@ export async function authorizeMedia(
   if (!row || row.box_status !== "active") throw new AppError("not_found");
 
   if (unlocked(ctx) && (await ownerBox(ctx, slug, ownerSessionToken))) {
-    return { path: row.path, mime: row.mime, size: row.size };
+    return { path: row.path, mime: row.mime, size: row.size, audience: "owner" };
   }
   if (unlocked(ctx)) {
     const [pub] = await ctx.db.query(
@@ -42,11 +43,11 @@ export async function authorizeMedia(
         where m.id = $1 and b.visibility = 'public' and b.status = 'active' and ${PUBLIC_MEMORY_SQL}`,
       [row.memory_id],
     );
-    if (pub) return { path: row.path, mime: row.mime, size: row.size };
+    if (pub) return { path: row.path, mime: row.mime, size: row.size, audience: "public" };
   }
   const s = await senderSession(ctx, slug, senderSessionToken, ctx.db);
   if (s && s.memory_id === row.memory_id && s.status === "active" && accepting(ctx)) {
-    return { path: row.path, mime: row.mime, size: row.size };
+    return { path: row.path, mime: row.mime, size: row.size, audience: "sender" };
   }
   throw new AppError("not_found");
 }
