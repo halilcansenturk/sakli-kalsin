@@ -38,6 +38,7 @@ html {
 }
 
 body {
+  position: relative;
   font-family: var(--font-sans);
   min-height: 100dvh;
   overflow-x: hidden;
@@ -64,12 +65,19 @@ fieldset {
 }
 
 /* Kar — yalnızca hareket isteyen kullanıcılar için */
+/* Kar sayfaya bağlı: body boyunca uzanır, kaydırınca ekranla birlikte gelmez (Snow.tsx). */
 .sk-snow {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
+}
+.sk-snow-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 100vh;
 }
 .sk-snow span {
   position: absolute;
