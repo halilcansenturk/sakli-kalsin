@@ -42,7 +42,7 @@ type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 export async function verifyChallenge(cfg: BotConfig, token: unknown, ip: string, fetchImpl: FetchLike = fetch): Promise<void> {
   if (!cfg.secret) throw new AppError("bot_unavailable");
   if (typeof token !== "string" || token.length < 10 || token.length > 2048) throw new AppError("human_required");
-  let data: { success?: boolean; action?: string };
+  let data: { success?: boolean; action?: string; hostname?: string; "error-codes"?: string[] };
   try {
     const res = await fetchImpl(VERIFY_URL, {
       method: "POST",
@@ -55,8 +55,16 @@ export async function verifyChallenge(cfg: BotConfig, token: unknown, ip: string
   } catch {
     throw new AppError("bot_unavailable");
   }
-  if (data.success !== true) throw new AppError("human_required");
-  if (data.action !== undefined && data.action !== CHALLENGE_ACTION) throw new AppError("human_required");
+  const ok = data.success === true && (data.action === undefined || data.action === CHALLENGE_ACTION);
+  if (!ok) {
+    // Jeton/IP loglanmaz; yalnız Cloudflare'in hata kodları ve sonuç alanları (teşhis için).
+    console.warn("[sakli-kalsin] Turnstile doğrulaması reddedildi", {
+      errors: data["error-codes"] ?? [],
+      action: data.action ?? null,
+      hostname: data.hostname ?? null,
+    });
+    throw new AppError("human_required");
+  }
 }
 
 /** İmzalı geçiş değeri: `<bitiş ms>.<rastgele>.<imza>`; sunucuda durum tutmaz. */
