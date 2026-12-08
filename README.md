@@ -228,6 +228,17 @@ Kutu açılışı e-posta servisinden bağımsızdır (servis çökse de tam vak
 İkisi de `Authorization: Bearer $CRON_SECRET` ister; `CRON_SECRET` yoksa 404 döner. Tekrar çağrı güvenlidir.
 Vercel Hobby planında cron günde en fazla bir kez çalışır; 5 dakikalık sıklık için Pro plan veya harici
 bir zamanlayıcı gerekir (karar ürün sahibinde). Son çalışmalar `cron_heartbeats` tablosunda tutulur.
+`vercel.json` ikisini de günde bir kez (03.00 ve 03.30 UTC) çalıştırır; Vercel `CRON_SECRET`'ı kendisi ekler.
+
+### Vercel'e kurulum
+
+- `vercel.json` sunucu fonksiyonlarını **Dublin (`dub1`)** bölgesinde çalıştırır; Supabase de İrlanda'da
+  (eu-west-1) olduğundan veritabanı gecikmesi düşük kalır.
+- Ortam değişkenleri Vercel → Settings → Environment Variables'a girilir (ya da `.env` içeriği oraya
+  yapıştırılır). Gerekenler `npm run check:env -- --file <dosya> --target preview` ile denetlenir.
+- `OWNER_TOKEN_PEPPER`, `SENDER_TOKEN_PEPPER` ve `SESSION_SECRET` **yayından sonra değiştirilmez**:
+  değişirse mevcut kutu bağlantıları ve oturumlar geçersiz olur.
+- Turnstile pencere öğesinin izinli alan adlarına Vercel adresi (örn. `sakli-kalsin.vercel.app`) eklenir.
 
 ## Geliştirme önizlemeleri (yalnız dev)
 
