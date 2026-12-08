@@ -75,12 +75,12 @@ describe("medya doğrulama (sunucu)", () => {
     expect(await code(processAudio(Buffer.alloc(5 * 1024 * 1024 + 1)))).toBe("mediaTooLarge");
   });
 
-  it("fotoğraf: yeniden encode, uzun kenar 1600, EXIF/GPS temizlenir", async () => {
+  it("fotoğraf: yeniden encode, uzun kenar 1280, EXIF/GPS temizlenir", async () => {
     const input = await jpegWithGps(3000, 2000);
     expect((await sharp(input).metadata()).exif).toBeDefined();
     const out = await processPhoto(input);
     expect(out.mime).toBe("image/jpeg");
-    expect(Math.max(out.width, out.height)).toBe(1600);
+    expect(Math.max(out.width, out.height)).toBe(1280);
     const meta = await sharp(out.data).metadata();
     expect(meta.exif).toBeUndefined();
     expect(meta.icc).toBeUndefined();

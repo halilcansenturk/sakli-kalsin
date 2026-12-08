@@ -21,7 +21,7 @@
 gizli düzenleme bağlantısı ve 5 düzenleme hakkı, sahip paneli (açılışa kadar yalnız sayılar), kabulü
 kapatma, kutu/hatıra silme, gerçek istatistikler.
 **Faz 3 ile eklenenler:** ses kaydı (≤ 60 sn, sunucuda gerçek süre ölçümü), fotoğraf (sunucuda yeniden
-encode, EXIF/GPS temizliği, ≤ 1600 px), şarkı adı/sanatçı/not, YouTube ile site içi arama (anahtar gerekir).
+encode, EXIF/GPS temizliği, ≤ 1280 px), şarkı adı/sanatçı/not, YouTube ile site içi arama (anahtar gerekir).
 Hatıra kartlarında açılış hareketleri (zarf açılır, plak kılıftan çıkar, kaset oturur, polaroid belirir)
 ve bekleme ekranında yeni kabul edilen hatıranın kutuya düşmesi (45 sn'de bir yalnız adet yoklaması).
 Açılıştan sonra kutu sahibi her hatırayı şikâyet edebilir (`POST /api/reports`; içerik kopyalanmaz).
@@ -165,7 +165,7 @@ ayarlayın (`.env.example` içinde de var; `next build` öncesinde kabukta tanı
 - **Ses:** webm/ogg (Opus), m4a/mp4 (AAC), mp3. İmza + codec + görüntü izi yokluğu + **gerçek süre**
   (`music-metadata`, başlıkta süre olmayan tarayıcı kayıtlarında da ölçer) ≤ 60 sn. Saklanır, yeniden encode edilmez.
 - **Fotoğraf:** JPEG/PNG/WebP; HEIC reddedilir (iOS seçimde zaten JPEG'e çevirir; istemci de küçültüp
-  JPEG yapar). Sunucu `sharp` ile ≤ 12 MP girişle çözer, yönü uygular, uzun kenarı 1600 px'e indirir,
+  JPEG yapar). Sunucu `sharp` ile ≤ 12 MP girişle çözer, yönü uygular, uzun kenarı 1280 px'e indirir,
   metadata'sız JPEG yazar. Orijinal saklanmaz.
 - **Okuma:** `GET /api/media/:id?slug=` — sahip yalnız açılıştan sonra, gönderici yalnız kendi dosyasını
   kapanışa kadar. `no-store`, `nosniff`, `sandbox` CSP, Range (Safari).

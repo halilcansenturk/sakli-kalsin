@@ -10,8 +10,8 @@ import sharp from "sharp";
 
 export const MEDIA_LIMITS = {
   audio: { maxBytes: 5 * 1024 * 1024, maxDurationMs: 60_000, toleranceMs: 500 },
-  // Giriş: en fazla 12 MP sınıfı (4096×3072). Çıkış: uzun kenar en fazla 1600 px.
-  photo: { maxBytes: 5 * 1024 * 1024, maxInputPixels: 4096 * 3072, maxEdge: 1600 },
+  // Giriş: en fazla 12 MP sınıfı (4096×3072). Çıkış: uzun kenar en fazla 1280 px (ücretsiz depo kotası için).
+  photo: { maxBytes: 5 * 1024 * 1024, maxInputPixels: 4096 * 3072, maxEdge: 1280 },
 } as const;
 
 export const AUDIO_MIMES = ["audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg"] as const;
@@ -76,7 +76,7 @@ sharp.concurrency(1);
 
 /**
  * Fotoğraf: yalnız JPEG/PNG/WebP (raster). Çözme sırasında piksel sınırı uygulanır,
- * EXIF yönü uygulanır, uzun kenar 1600 px'e indirilir ve JPEG olarak YENİDEN encode edilir.
+ * EXIF yönü uygulanır, uzun kenar 1280 px'e indirilir ve JPEG olarak YENİDEN encode edilir.
  * Çıktıda EXIF/GPS/ICC dahil hiçbir metadata kalmaz; orijinal saklanmaz.
  */
 export async function processPhoto(buf: Buffer): Promise<ProcessedPhoto> {
