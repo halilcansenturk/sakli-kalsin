@@ -240,6 +240,19 @@ bir zamanlayıcı gerekir (karar ürün sahibinde). Son çalışmalar `cron_hear
   değişirse mevcut kutu bağlantıları ve oturumlar geçersiz olur.
 - Turnstile pencere öğesinin izinli alan adlarına Vercel adresi (örn. `sakli-kalsin.vercel.app`) eklenir.
 
+### Yedek
+
+Supabase'in ücretsiz planı otomatik yedek almaz. Elle yerel yedek:
+
+```bash
+node scripts/backup.mjs --env .env.production.local --out D:/sakli-kalsin-yedek   # --no-media: yalnız veritabanı
+```
+
+Tüm `public` tabloları tek tutarlı anlık görüntüden NDJSON olarak, Supabase Storage'daki kalıcı medyayı
+(`staging/` hariç) dosya olarak indirir; `manifest.json` satır ve dosya sayılarını tutar. Şema yedeklenmez,
+`supabase/migrations/` ile kurulur. Yalnız okur. Yedek kişisel veri içerir: depo klasörünün içine yazmayı
+reddeder, Git'e girmemelidir.
+
 ## Geliştirme önizlemeleri (yalnız dev)
 
 `/dev/index` — kutu oluşturuldu, hatıra bırakma, gönderildi, sahip paneli, kapalı kutu ekranları.
