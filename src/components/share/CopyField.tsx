@@ -16,7 +16,7 @@ export function CopyField({
   label: string;
   value: string;
   tone?: "default" | "secret";
-  /** Yalnız herkese açık bağlantılar için (ölçüm). Gizli bağlantıda kullanma. */
+  /** Kopyalandıktan sonra çağrılır. Gizli bağlantıda ölçüm (track) için kullanma. */
   onCopied?: () => void;
 }) {
   const { dict } = useI18n();

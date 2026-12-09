@@ -238,7 +238,12 @@ bir zamanlayıcı gerekir (karar ürün sahibinde). Son çalışmalar `cron_hear
   yapıştırılır). Gerekenler `npm run check:env -- --file <dosya> --target preview` ile denetlenir.
 - `OWNER_TOKEN_PEPPER`, `SENDER_TOKEN_PEPPER` ve `SESSION_SECRET` **yayından sonra değiştirilmez**:
   değişirse mevcut kutu bağlantıları ve oturumlar geçersiz olur.
-- Turnstile pencere öğesinin izinli alan adlarına Vercel adresi (örn. `sakli-kalsin.vercel.app`) eklenir.
+- Turnstile pencere öğesinin izinli alan adlarına sitenin bütün adresleri (alan adı, `www` ve Vercel
+  adresi) eklenir; eksik adreste kutu oluşturma ve hatıra bırakma "insan doğrulaması" hatası verir.
+- Özel alan adı: alan adı Vercel → Domains'e Production olarak eklenir, `www` ve `*.vercel.app` ona
+  308 ile yönlendirilir; `NEXT_PUBLIC_SITE_URL` alan adına çevrilip yeniden yayınlanır (paylaşım
+  bağlantıları, sitemap ve e-posta bağlantıları bu değişkenden üretilir). `NEXT_PUBLIC_` değişkenleri
+  Vercel'de "Config" türünde tutulmalı; "Secret" türündeki bir değişkenin türü sonradan değiştirilemez.
 
 ### Yedek
 

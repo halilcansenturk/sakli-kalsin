@@ -49,39 +49,150 @@ export const btnDanger =
 /* ------------------------------------------------------------------ */
 /* Kutu oluşturuldu                                                    */
 /* ------------------------------------------------------------------ */
-export function CreatedView({ slug, publicUrl, secretUrl }: { slug: string; publicUrl: string; secretUrl: string }) {
+export function CreatedView({
+  slug,
+  publicUrl,
+  secretUrl,
+}: {
+  slug: string;
+  publicUrl: string;
+  secretUrl: string;
+}) {
   const { dict } = useI18n();
+  const t = dict.created;
+  const [saved, setSaved] = useState(false);
+  const [nudge, setNudge] = useState(false);
+  const secretRef = useRef<HTMLElement>(null);
+  const checkRef = useRef<HTMLInputElement>(null);
+  const toSecret = () =>
+    secretRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   return (
     <div className="flex flex-col gap-5">
       <SealSnow size={132} className="mx-auto mt-6 mb-1" />
-      <h2 className="font-display text-4xl text-cream">{dict.created.title}</h2>
+      <h2 className="font-display text-4xl text-cream">{t.title}</h2>
+
+      {/* İki bağlantı olduğu, telefonda kaydırmadan görülsün. */}
+      <div className="flex flex-col gap-2.5 rounded-2xl border-2 border-error/70 bg-error/10 p-4">
+        <p className="flex items-center gap-2 font-display text-lg text-cream">
+          <ShieldAlert className="h-5 w-5 shrink-0 text-error" aria-hidden />
+          {t.twoLinksTitle}
+        </p>
+        <p className="flex gap-2.5 text-sm text-cream">
+          <LinkNumber n={1} />
+          {t.twoLinksPublic}
+        </p>
+        <p className="flex gap-2.5 text-sm font-semibold text-cream">
+          <LinkNumber n={2} secret />
+          {t.twoLinksSecret}
+        </p>
+        <button
+          type="button"
+          onClick={toSecret}
+          className="self-start text-sm font-semibold text-accent underline underline-offset-4"
+        >
+          {t.jumpToSecret} ↓
+        </button>
+      </div>
+
       <Card className="flex flex-col gap-3">
-        <h3 className="font-display text-xl text-cream">{dict.created.publicLinkTitle}</h3>
-        <p className="text-sm text-muted">{dict.created.publicLinkBody}</p>
+        <h3 className="flex items-center gap-2.5 font-display text-xl text-cream">
+          <LinkNumber n={1} />
+          {t.publicLinkTitle}
+        </h3>
+        <p className="text-sm text-muted">{t.publicLinkBody}</p>
         <CopyField
           id="public-link"
-          label={dict.created.publicLinkTitle}
+          label={t.publicLinkTitle}
           value={publicUrl}
           onCopied={() => track({ event: "share_clicked", channel: "copy" })}
         />
-        <ShareButtons slug={slug} publicUrl={publicUrl} text={dict.share.ownerText} />
+        <ShareButtons
+          slug={slug}
+          publicUrl={publicUrl}
+          text={dict.share.ownerText}
+        />
+        <p className="text-xs text-muted">{t.publicLinkRecover}</p>
       </Card>
-      <Card className="flex flex-col gap-3 border-warm/70">
-        <h3 className="flex items-center gap-2 font-display text-xl text-cream">
+
+      <section
+        ref={secretRef}
+        aria-labelledby="secret-title"
+        className="flex flex-col gap-3 rounded-3xl border-2 border-error bg-error/10 p-5 shadow-[0_0_0_4px_rgb(0_0_0/0.15)] sm:p-6"
+      >
+        <h3
+          id="secret-title"
+          className="flex items-center gap-2.5 font-display text-xl text-cream"
+        >
+          <LinkNumber n={2} secret />
           <KeyRound className="h-5 w-5 text-accent" aria-hidden />
-          {dict.created.secretTitle}
+          {t.secretTitle}
         </h3>
-        <p className="flex gap-2 rounded-xl bg-warm/15 p-3 text-sm text-cream">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-error" aria-hidden />
-          {dict.created.secretWarning}
+        <p className="flex gap-2 rounded-xl bg-error/15 p-3 text-sm text-cream">
+          <ShieldAlert
+            className="mt-0.5 h-4 w-4 shrink-0 text-error"
+            aria-hidden
+          />
+          {t.secretWarning}
         </p>
-        <CopyField id="secret-link" label={dict.created.secretTitle} value={secretUrl} tone="secret" />
-        <p className="text-xs text-muted">{dict.created.secretNeverShare}</p>
-      </Card>
-      <Link href={`/box/${slug}`} className={btnPrimary}>
-        {dict.created.goToBox}
+        {/* onCopied burada yalnız onay kutusunu işaretler; gizli bağlantı için ölçüm yapılmaz. */}
+        <CopyField
+          id="secret-link"
+          label={t.secretTitle}
+          value={secretUrl}
+          tone="secret"
+          onCopied={() => setSaved(true)}
+        />
+        <p className="text-sm text-cream">{t.secretSaveHint}</p>
+        <p className="text-xs text-muted">{t.secretNeverShare}</p>
+        <label className="mt-1 flex cursor-pointer items-center gap-3 rounded-xl border border-line bg-night/40 p-3 text-sm font-semibold text-cream">
+          <input
+            ref={checkRef}
+            type="checkbox"
+            checked={saved}
+            onChange={(e) => {
+              setSaved(e.target.checked);
+              if (e.target.checked) setNudge(false);
+            }}
+            className="h-5 w-5 shrink-0 accent-[var(--color-accent)]"
+          />
+          {t.savedCheck}
+        </label>
+      </section>
+
+      {nudge && !saved ? (
+        <p
+          role="alert"
+          className="rounded-xl bg-error/15 p-3 text-center text-sm font-semibold text-cream"
+        >
+          {t.savedNeeded}
+        </p>
+      ) : null}
+      <Link
+        href={`/box/${slug}`}
+        className={`${btnPrimary} ${saved ? "" : "opacity-60"}`}
+        aria-disabled={!saved}
+        onClick={(e) => {
+          if (saved) return;
+          e.preventDefault();
+          setNudge(true);
+          toSecret();
+          checkRef.current?.focus({ preventScroll: true });
+        }}
+      >
+        {t.goToBox}
       </Link>
     </div>
+  );
+}
+
+function LinkNumber({ n, secret = false }: { n: number; secret?: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-sans text-xs font-bold ${secret ? "bg-error text-cream" : "bg-accent text-night"}`}
+    >
+      {n}
+    </span>
   );
 }
 
