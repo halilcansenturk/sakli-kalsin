@@ -14,7 +14,7 @@ import {
   adminFromSession, createInvite, finishSetup, loginPassword, loginTotp, requireAdmin, startSetup, type Admin,
 } from "@/lib/server/admin/auth";
 import {
-  adminDeleteBox, authorizeAdminMedia, decideReport, getDashboard, listAdmins, listAudit, listReports, setAdminRole, setBoxStatus,
+  adminDeleteBox, adminDeleteBoxes, authorizeAdminMedia, decideReport, getDashboard, listAdmins, listAudit, listReports, setAdminRole, setBoxStatus,
   setSetting, viewReportedContent,
 } from "@/lib/server/admin/ops";
 import { BEFORE, UNLOCK, ctxAt, freshDb } from "./helpers/db";
@@ -231,6 +231,21 @@ describe("işletme anahtarları ve kutu yönetimi", () => {
     const audit = await listAudit(at(t), superAdmin, null);
     expect(audit.entries.map((e) => e.action)).toEqual(expect.arrayContaining(["box_suspended", "box_deleted", "setting_on", "setting_off", "content_view"]));
     expect(JSON.stringify(audit)).not.toMatch(/seni öldüreceğim|0532|ownerToken/);
+  });
+
+  it("toplu silme: tek kod, tek işlem; biri yoksa hiçbiri silinmez", async () => {
+    const a = await createBox(at(T0), { displayName: "Çift 1", email: "" }, null);
+    const b = await createBox(at(T0), { displayName: "Çift 2", email: "" }, null);
+    const c = await createBox(at(T0), { displayName: "Kalsın", email: "" }, null);
+    const t = T0 + 80 * 60_000;
+    expect(await code(adminDeleteBoxes(at(t), superAdmin, [], "Mükerrer kutular", totpAt(superSecret, t)))).toBe("invalid_input:required");
+    expect(await code(adminDeleteBoxes(at(t), superAdmin, [a.slug, "yok-boyle-kutu"], "Mükerrer kutular", totpAt(superSecret, t)))).toBe("not_found");
+    expect(await getPublicBox(at(t), a.slug)).not.toBeNull();
+    expect(await code(adminDeleteBoxes(at(t), superAdmin, [a.slug, b.slug], "Mükerrer kutular", "000000"))).toBe("reauth_required");
+    expect(await adminDeleteBoxes(at(t), superAdmin, [a.slug, b.slug, a.slug], "Mükerrer kutular", totpAt(superSecret, t))).toEqual({ deleted: 2 });
+    expect(await getPublicBox(at(t), a.slug)).toBeNull();
+    expect(await getPublicBox(at(t), b.slug)).toBeNull();
+    expect(await getPublicBox(at(t), c.slug)).not.toBeNull();
   });
 });
 

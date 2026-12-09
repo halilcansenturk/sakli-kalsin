@@ -390,6 +390,37 @@ export async function adminDeleteBox(ctx: Ctx, admin: Admin, slug: unknown, reas
   await flushDeletions(ctx, paths);
 }
 
+/** Toplu silme için tek seferde en fazla kutu sayısı. */
+export const BULK_DELETE_MAX = 50;
+
+/**
+ * Toplu kalıcı silme: aynı kurallar (super_admin, gerekçe, yeniden TOTP), tek kod ve tek işlem.
+ * Kod bir kez tüketildiği için kutular tek tek değil, aynı işlem içinde silinir; biri bulunamazsa hiçbiri silinmez.
+ */
+export async function adminDeleteBoxes(ctx: Ctx, admin: Admin, slugs: unknown, reason: unknown, code: unknown) {
+  need(admin, "super_admin");
+  const why = reasonOf(reason);
+  if (!Array.isArray(slugs) || slugs.length === 0) throw new AppError("invalid_input", { slugs: "required" });
+  const unique = [...new Set(slugs)];
+  if (unique.length > BULK_DELETE_MAX) throw new AppError("invalid_input", { slugs: "too_many" });
+  if (!unique.every(isValidSlug)) throw new AppError("not_found");
+  const rows = await ctx.db.query<{ id: string; public_slug: string }>(
+    "select id, public_slug from boxes where public_slug = any($1::text[])", [unique],
+  );
+  if (rows.length !== unique.length) throw new AppError("not_found");
+  const paths = await ctx.db.tx(async (q) => {
+    await reauth(ctx, q, admin, code);
+    const all: string[] = [];
+    for (const r of rows) {
+      all.push(...(await purgeBox(q, r.id)));
+      await audit(q, ctx, admin.id, "box_deleted", { kind: "box", id: r.public_slug }, why);
+    }
+    return all;
+  });
+  await flushDeletions(ctx, paths);
+  return { deleted: rows.length };
+}
+
 /* ---------------- İşletme anahtarları ---------------- */
 
 export async function setSetting(ctx: Ctx, admin: Admin, key: unknown, value: unknown, reason: unknown) {

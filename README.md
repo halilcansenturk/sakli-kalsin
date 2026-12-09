@@ -425,6 +425,9 @@ Ziyaretçi hesabı yok; yönetici hesabı ayrı, **yalnız davetle** açılır, 
   sayfalar `noindex`; admin sayfalarında üçüncü taraf betik yok.
 - **Roller (sunucuda)**: `viewer` yalnız toplu sayılar · `moderator` şikâyet kuyruğu ve kutu işlemleri ·
   `super_admin` işletme anahtarları, yönetici davet/rol, denetim kaydı, kutu silme.
+- **Toplu kutu silme** (`super_admin`): Kutular listesinde kutular işaretlenir, tek gerekçe ve tek
+  authenticator koduyla en fazla 50 kutu birlikte kalıcı silinir (ör. aynı kişinin mükerrer kutuları).
+  Hepsi tek işlemde silinir; biri bulunamazsa hiçbiri silinmez. Her kutu denetime ayrı `box_deleted` yazılır.
 - **Şikâyet kuyruğu**: durum (açık/incelemede/kapalı), öncelik (tehdit = 1), üstlenme, karar ve gerekçe.
   İçerik varsayılan **görünmez**; moderatör gerekçe yazınca görür ve bu `content_view` olarak denetime
   yazılır. Medya da yalnız o görüntülemeden sonra 2 saat açılır. Kararlar: uygun (herkese açık görünüme

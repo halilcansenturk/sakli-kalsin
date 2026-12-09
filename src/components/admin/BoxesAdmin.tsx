@@ -15,12 +15,19 @@ export function BoxesAdmin({ canDelete }: { canDelete: boolean }) {
   const [rows, setRows] = useState<Box[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const toggle = (slug: string) => setSelected((s) => {
+    const n = new Set(s);
+    if (n.has(slug)) n.delete(slug); else n.add(slug);
+    return n;
+  });
 
   const load = useCallback(async (term: string, cur: string | null, append: boolean) => {
     const r = await api<{ boxes: Box[]; nextCursor: string | null }>("GET", `/api/admin/boxes?q=${encodeURIComponent(term)}${cur ? `&cursor=${cur}` : ""}`);
     if (!r.ok) return setErr(adminError(r.code));
     setErr(null);
     setRows((x) => (append ? [...x, ...r.data.boxes] : r.data.boxes));
+    if (!append) setSelected(new Set());
     setCursor(r.data.nextCursor);
   }, []);
   useEffect(() => {
@@ -38,14 +45,76 @@ export function BoxesAdmin({ canDelete }: { canDelete: boolean }) {
       </form>
       {err ? <p role="alert" className="text-sm text-error">{err}</p> : null}
       <p className="text-xs text-muted">Hatıra içerikleri burada gösterilmez; yalnız sayılar. İçerik incelemesi şikâyet ekranından, gerekçeyle yapılır.</p>
+      {canDelete && selected.size > 0 ? (
+        <BulkDelete
+          slugs={[...selected]}
+          names={rows.filter((b) => selected.has(b.slug)).map((b) => b.displayName)}
+          onClear={() => setSelected(new Set())}
+          onDone={() => load(q, null, false)}
+        />
+      ) : null}
       <ul className="flex flex-col gap-3">
         {rows.map((b) => (
-          <li key={b.slug}><BoxItem box={b} canDelete={canDelete} onChanged={() => load(q, null, false)} /></li>
+          <li key={b.slug} className={canDelete ? "flex items-start gap-3" : undefined}>
+            {canDelete ? (
+              <input
+                type="checkbox"
+                className="mt-5 size-5 shrink-0 accent-[var(--color-error)]"
+                aria-label={`${b.displayName} kutusunu toplu silme için seç`}
+                checked={selected.has(b.slug)}
+                onChange={() => toggle(b.slug)}
+              />
+            ) : null}
+            <div className="min-w-0 flex-1"><BoxItem box={b} canDelete={canDelete} onChanged={() => load(q, null, false)} /></div>
+          </li>
         ))}
       </ul>
       {rows.length === 0 ? <p className="text-muted">Sonuç yok.</p> : null}
       {cursor ? <button type="button" className={aBtnQuiet} onClick={() => load(q, cursor, true)}>Daha fazla</button> : null}
     </div>
+  );
+}
+
+const BULK_MAX = 50;
+
+function BulkDelete({ slugs, names, onClear, onDone }: { slugs: string[]; names: string[]; onClear: () => void; onDone: () => void }) {
+  const [reason, setReason] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const tooMany = slugs.length > BULK_MAX;
+  const run = async () => {
+    const list = names.slice(0, 10).join(", ") + (names.length > 10 ? ` ve ${names.length - 10} kutu daha` : "");
+    if (!window.confirm(`${slugs.length} kutu ve tüm hatıraları kalıcı olarak silinecek: ${list}. Geri alınamaz.`)) return;
+    setBusy(true);
+    setMsg(null);
+    const r = await api<{ deleted: number }>("POST", "/api/admin/boxes", { action: "deleteMany", slugs, reason, code });
+    setBusy(false);
+    if (r.ok) { setCode(""); setReason(""); onDone(); }
+    else setMsg(adminError(r.code, r.fields));
+  };
+  return (
+    <section aria-label="Toplu silme" className="sticky top-2 z-10 flex flex-col gap-3 rounded-2xl border border-error bg-surface p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <strong className="text-cream">{slugs.length} kutu seçildi</strong>
+        <button type="button" className={aBtnQuiet} onClick={onClear}>Seçimi temizle</button>
+      </div>
+      {tooMany ? <p role="alert" className="text-sm text-error">Tek seferde en fazla {BULK_MAX} kutu silinebilir.</p> : null}
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex min-w-48 flex-1 flex-col gap-1 text-sm text-cream">
+          Gerekçe (zorunlu)
+          <input className={aInput} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder="Örn. aynı kişinin mükerrer kutuları" />
+        </label>
+        <label className="flex flex-col gap-1 text-sm text-cream">
+          Authenticator kodu
+          <input className={`${aInput} w-32`} inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} />
+        </label>
+        <button type="button" className={aBtnDanger} disabled={busy || tooMany} onClick={() => void run()}>
+          {busy ? "Siliniyor…" : "Seçilenleri kalıcı sil"}
+        </button>
+      </div>
+      <p role="status" className={msg ? "text-sm text-error" : "sr-only"}>{msg ?? ""}</p>
+    </section>
   );
 }
 
