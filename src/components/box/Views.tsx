@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SealSnow } from "@/components/brand/SealSnow";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, ShieldAlert, Lock, ExternalLink, Trash2, Flag, Download, Globe, EyeOff, BookOpen } from "lucide-react";
@@ -52,6 +53,7 @@ export function CreatedView({ slug, publicUrl, secretUrl }: { slug: string; publ
   const { dict } = useI18n();
   return (
     <div className="flex flex-col gap-5">
+      <SealSnow size={132} className="mx-auto mt-6 mb-1" />
       <h2 className="font-display text-4xl text-cream">{dict.created.title}</h2>
       <Card className="flex flex-col gap-3">
         <h3 className="font-display text-xl text-cream">{dict.created.publicLinkTitle}</h3>
@@ -415,6 +417,7 @@ export function PublicBoxView({
   return (
     <div className="flex flex-col gap-5">
       <header className="text-center">
+        <SealSnow size={104} className="mx-auto mt-6 mb-5" />
         <h1 className="font-display text-4xl text-balance text-cream">
           {format(dict.publicBox.title, { owner: possessive(ownerName, locale) })}
         </h1>
@@ -481,7 +484,7 @@ export function SubmittedView({ slug, editUrl, remaining }: { slug: string; edit
   const { dict } = useI18n();
   return (
     <div className="flex flex-col gap-5 text-center">
-      <EnvelopeIcon className="mx-auto h-24 w-24 -rotate-6" />
+      <SealSnow size={120} className="mx-auto mt-6 mb-1" />
       <h1 className="font-display text-3xl text-balance text-cream">{dict.submitted.title}</h1>
       <p className="text-muted">{dict.submitted.body}</p>
       <Card className="flex flex-col gap-3 text-left">
@@ -662,6 +665,7 @@ export function OwnerPendingView({
   const visible = Math.min(counts.total, MAX_VISIBLE_OBJECTS);
   return (
     <div className="flex flex-col gap-5">
+      <SealSnow size={104} className="mx-auto mt-6" />
       <h1 className="text-center font-display text-4xl text-cream">{dict.owner.waitingTitle}</h1>
       {/* Sıfırda sunucu saati yeniden doğrulanır ve sayfa sunucudan yenilenir; kilit sunucuda kalkar. */}
       <Countdown unlockAt={unlockAt} timeZone={timeZone} size="sm" onReachedZero={() => router.refresh()} />
