@@ -123,12 +123,25 @@ function BoxItem({ box, canDelete, onChanged }: { box: Box; canDelete: boolean; 
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [newLink, setNewLink] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const post = async (body: Record<string, unknown>) => {
     setBusy(true);
     const r = await api("POST", "/api/admin/boxes", { slug: box.slug, reason, ...body });
     setBusy(false);
     if (r.ok) onChanged();
     else setMsg(adminError(r.code, r.fields));
+  };
+  const reissue = async () => {
+    if (!window.confirm(`"${box.displayName}" için yeni gizli bağlantı oluşturulacak. Eski gizli bağlantı hemen geçersiz olur. Bunu yalnız kutunun sahibi olduğundan emin olduğun kişiye ver.`)) return;
+    setBusy(true);
+    setMsg(null);
+    const r = await api<{ ownerToken: string }>("POST", "/api/admin/boxes", { action: "reissueOwnerLink", slug: box.slug, reason, code });
+    setBusy(false);
+    if (!r.ok) return setMsg(adminError(r.code, r.fields));
+    setCode("");
+    setCopied(false);
+    setNewLink(`${window.location.origin}/access/${box.slug}#${r.data.ownerToken}`);
   };
   return (
     <article className={`${aCard} flex flex-col gap-3`}>
@@ -139,6 +152,7 @@ function BoxItem({ box, canDelete, onChanged }: { box: Box; canDelete: boolean; 
         <span className="text-muted">{box.visibility === "public" ? "herkese açık" : "gizli"}</span>
         <span className="text-muted">{box.accepting ? "kabul açık" : "kabul kapalı"}</span>
         <span className="text-muted">{box.memories} hatıra</span>
+        <span className="text-muted">{box.hasEmail ? "e-posta var" : "e-posta yok"}</span>
         {box.openReports ? <span className="font-semibold text-error">{box.openReports} açık şikâyet</span> : null}
         <span className="text-muted">{dt.format(new Date(box.createdAt))}</span>
       </header>
@@ -165,6 +179,22 @@ function BoxItem({ box, canDelete, onChanged }: { box: Box; canDelete: boolean; 
           }}>
             Kutuyu kalıcı sil
           </button>
+          <button type="button" className={aBtnQuiet} disabled={busy} onClick={() => void reissue()}>
+            Sahibe yeni gizli bağlantı oluştur
+          </button>
+        </div>
+      ) : null}
+      {newLink ? (
+        <div className="flex flex-col gap-2 rounded-xl border border-error p-3 text-sm">
+          <strong className="text-cream">Yeni gizli bağlantı (yalnız şimdi gösteriliyor)</strong>
+          <p className="text-muted">Bunu yalnız kutunun sahibine, özel mesajla gönder. Sayfadan çıkınca bir daha gösterilmez; kaybolursa yenisini oluşturman gerekir.</p>
+          <div className="flex flex-wrap gap-2">
+            <input readOnly className={`${aInput} min-w-0 flex-1 font-mono text-xs`} value={newLink} onFocus={(e) => e.currentTarget.select()} aria-label="Yeni gizli bağlantı" />
+            <button type="button" className={aBtnQuiet} onClick={() => { void navigator.clipboard.writeText(newLink).then(() => setCopied(true)); }}>
+              {copied ? "Kopyalandı" : "Kopyala"}
+            </button>
+            <button type="button" className={aBtnQuiet} onClick={() => setNewLink(null)}>Gizle</button>
+          </div>
         </div>
       ) : null}
       <p role="status" className={msg ? "text-sm text-error" : "sr-only"}>{msg ?? ""}</p>

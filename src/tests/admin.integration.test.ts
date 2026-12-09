@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "@/lib/server/db";
 import { AppError } from "@/lib/server/errors";
-import { createBox, getOwnerView, getPublicBox } from "@/lib/server/boxes";
+import { createBox, exchangeOwnerToken, getOwnerView, getPublicBox } from "@/lib/server/boxes";
 import { submitMemory } from "@/lib/server/memories";
 import { getPublicMemories, setVisibility } from "@/lib/server/public-box";
 import { readJson } from "@/lib/server/http";
@@ -14,7 +14,7 @@ import {
   adminFromSession, createInvite, finishSetup, loginPassword, loginTotp, requireAdmin, startSetup, type Admin,
 } from "@/lib/server/admin/auth";
 import {
-  adminDeleteBox, adminDeleteBoxes, authorizeAdminMedia, decideReport, getDashboard, listAdmins, listAudit, listReports, setAdminRole, setBoxStatus,
+  adminDeleteBox, adminDeleteBoxes, adminReissueOwnerLink, authorizeAdminMedia, decideReport, getDashboard, listAdmins, listAudit, listReports, setAdminRole, setBoxStatus,
   setSetting, viewReportedContent,
 } from "@/lib/server/admin/ops";
 import { BEFORE, UNLOCK, ctxAt, freshDb } from "./helpers/db";
@@ -231,6 +231,20 @@ describe("işletme anahtarları ve kutu yönetimi", () => {
     const audit = await listAudit(at(t), superAdmin, null);
     expect(audit.entries.map((e) => e.action)).toEqual(expect.arrayContaining(["box_suspended", "box_deleted", "setting_on", "setting_off", "content_view"]));
     expect(JSON.stringify(audit)).not.toMatch(/seni öldüreceğim|0532|ownerToken/);
+  });
+
+  it("yeni gizli bağlantı: eski geçersiz olur, yeni çalışır; yeniden TOTP ve gerekçe zorunlu", async () => {
+    const b = await createBox(at(T0), { displayName: "Kayıp", email: "" }, null);
+    const t = T0 + 120 * 60_000;
+    expect(await code(adminReissueOwnerLink(at(t), superAdmin, b.slug, "", totpAt(superSecret, t)))).toBe("invalid_input:required");
+    expect(await code(adminReissueOwnerLink(at(t), superAdmin, b.slug, "Sahip bağlantıyı kaybetti", "000000"))).toBe("reauth_required");
+    const r = await adminReissueOwnerLink(at(t), superAdmin, b.slug, "Sahip bağlantıyı kaybetti", totpAt(superSecret, t));
+    expect(r.ownerToken).not.toBe(b.ownerToken);
+    expect(await code(exchangeOwnerToken(at(t), b.slug, b.ownerToken))).toBe("unauthorized");
+    expect((await exchangeOwnerToken(at(t), b.slug, r.ownerToken)).sessionToken).toBeTruthy();
+    const audit = await listAudit(at(t), superAdmin, null);
+    expect(audit.entries.map((e) => e.action)).toContain("owner_link_reissued");
+    expect(JSON.stringify(audit)).not.toContain(r.ownerToken);
   });
 
   it("toplu silme: tek kod, tek işlem; biri yoksa hiçbiri silinmez", async () => {

@@ -428,6 +428,10 @@ Ziyaretçi hesabı yok; yönetici hesabı ayrı, **yalnız davetle** açılır, 
 - **Toplu kutu silme** (`super_admin`): Kutular listesinde kutular işaretlenir, tek gerekçe ve tek
   authenticator koduyla en fazla 50 kutu birlikte kalıcı silinir (ör. aynı kişinin mükerrer kutuları).
   Hepsi tek işlemde silinir; biri bulunamazsa hiçbiri silinmez. Her kutu denetime ayrı `box_deleted` yazılır.
+- **Sahibe yeni gizli bağlantı** (`super_admin`): Gizli bağlantısını kaybeden ve e-postası olmayan sahip için
+  gerekçe + authenticator koduyla yeni bağlantı üretilir. Eski gizli bağlantı anında geçersiz olur; sahibin
+  açık oturumları bozulmaz. Token yalnız o yanıtta gösterilir, saklanmaz; denetime `owner_link_reissued`
+  yazılır (token yazılmaz). Bağlantıyı yalnız sahip olduğundan emin olunan kişiye, özel mesajla verin.
 - **Şikâyet kuyruğu**: durum (açık/incelemede/kapalı), öncelik (tehdit = 1), üstlenme, karar ve gerekçe.
   İçerik varsayılan **görünmez**; moderatör gerekçe yazınca görür ve bu `content_view` olarak denetime
   yazılır. Medya da yalnız o görüntülemeden sonra 2 saat açılır. Kararlar: uygun (herkese açık görünüme

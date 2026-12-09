@@ -8,6 +8,7 @@ import { tombstoneMemory } from "../memories";
 import { flushDeletions } from "../uploads";
 import { getSettings, SETTING_KEYS, type SettingKey, type Settings } from "../settings";
 import { isValidSlug } from "../slug";
+import { hmac, randomToken } from "../crypto";
 import { audit, hasRole, isRole, reauth, type Admin, type Role } from "./auth";
 
 /**
@@ -388,6 +389,28 @@ export async function adminDeleteBox(ctx: Ctx, admin: Admin, slug: unknown, reas
     return p;
   });
   await flushDeletions(ctx, paths);
+}
+
+/**
+ * Gizli bağlantısını kaybeden sahibe yeni gizli bağlantı: yalnız super_admin, gerekçe + yeniden TOTP.
+ * Kutunun tek sahip kimliği yenilenir; eski gizli bağlantı anında geçersiz olur. Açık sahip oturumları
+ * (sahibin kendi cihazı) bozulmaz. Token yalnız bu yanıtta döner, hiçbir yerde saklanmaz.
+ */
+export async function adminReissueOwnerLink(ctx: Ctx, admin: Admin, slug: unknown, reason: unknown, code: unknown) {
+  need(admin, "super_admin");
+  const why = reasonOf(reason);
+  const id = await boxIdBySlug(ctx, slug);
+  const token = randomToken();
+  await ctx.db.tx(async (q) => {
+    await reauth(ctx, q, admin, code);
+    await q.query(
+      `insert into box_owner_credentials (box_id, token_hash, created_at) values ($1, $2, $3)
+       on conflict (box_id) do update set token_hash = excluded.token_hash, created_at = excluded.created_at, revoked_at = null`,
+      [id, hmac(ctx.secrets.ownerTokenPepper, token), ctx.now],
+    );
+    await audit(q, ctx, admin.id, "owner_link_reissued", { kind: "box", id: slug as string }, why);
+  });
+  return { ownerToken: token };
 }
 
 /** Toplu silme için tek seferde en fazla kutu sayısı. */
