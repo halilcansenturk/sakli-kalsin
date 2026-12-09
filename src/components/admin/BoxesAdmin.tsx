@@ -8,7 +8,7 @@ type Box = {
   slug: string; displayName: string; status: "active" | "suspended"; visibility: string; accepting: boolean;
   createdAt: string; memories: number; openReports: number; hasEmail: boolean;
 };
-const dt = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeZone: "Europe/Istanbul" });
+const dt = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Istanbul" });
 
 export function BoxesAdmin({ canDelete }: { canDelete: boolean }) {
   const [q, setQ] = useState("");
