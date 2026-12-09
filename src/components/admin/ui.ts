@@ -13,7 +13,7 @@ const ERR: Record<string, string> = {
   unauthorized: "Giriş bilgileri hatalı ya da oturumun sona erdi.",
   forbidden: "Bu işlem için rolün yetmiyor.",
   too_many_requests: "Çok fazla deneme. Biraz bekle.",
-  reauth_required: "Authenticator kodu hatalı ya da daha önce kullanıldı.",
+  reauth_required: "Authenticator kodu hatalı ya da daha önce kullanıldı. Girişte kullandığın kod ikinci kez geçmez; uygulamada yeni kod çıkınca onu yaz.",
   not_found: "Bulunamadı ya da bağlantının süresi doldu.",
   network: "Bağlantı kurulamadı.",
 };

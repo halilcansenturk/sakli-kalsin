@@ -238,7 +238,7 @@ describe("işletme anahtarları ve kutu yönetimi", () => {
     const t = T0 + 120 * 60_000;
     expect(await code(adminReissueOwnerLink(at(t), superAdmin, b.slug, "", totpAt(superSecret, t)))).toBe("invalid_input:required");
     expect(await code(adminReissueOwnerLink(at(t), superAdmin, b.slug, "Sahip bağlantıyı kaybetti", "000000"))).toBe("reauth_required");
-    const r = await adminReissueOwnerLink(at(t), superAdmin, b.slug, "Sahip bağlantıyı kaybetti", totpAt(superSecret, t));
+    const r = await adminReissueOwnerLink(at(t), superAdmin, b.slug, "Sahip bağlantıyı kaybetti", totpAt(superSecret, t).replace(/^(\d{3})/, "$1 "));
     expect(r.ownerToken).not.toBe(b.ownerToken);
     expect(await code(exchangeOwnerToken(at(t), b.slug, b.ownerToken))).toBe("unauthorized");
     expect((await exchangeOwnerToken(at(t), b.slug, r.ownerToken)).sessionToken).toBeTruthy();

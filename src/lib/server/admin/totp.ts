@@ -62,7 +62,9 @@ export function totpAt(secretB32: string, nowMs: number): string {
 }
 
 /** Kodu ±1 adım saat kaymasıyla doğrular; eşleşen adımı döner (tekrar kullanım kontrolü için). */
-export function matchTotp(secretB32: string, code: unknown, nowMs: number): number | null {
+export function matchTotp(secretB32: string, raw: unknown, nowMs: number): number | null {
+  // Uygulamalar kodu "123 456" diye gösterir; boşluk/tire ile yazılan ya da yapıştırılan kod da kabul edilir.
+  const code = typeof raw === "string" ? raw.replace(/[\s-]/g, "") : raw;
   if (typeof code !== "string" || !/^\d{6}$/.test(code)) return null;
   const key = base32Decode(secretB32);
   const step = totpStep(nowMs);
