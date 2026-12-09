@@ -15,7 +15,7 @@ export type LegalInfo = {
 };
 
 /** Metinlerin son güncellenme tarihi (içerik değişince güncelle). */
-export const LEGAL_UPDATED = "2026-12-04";
+export const LEGAL_UPDATED = "2026-12-10";
 
 export function legalInfo(env: Record<string, string | undefined> = process.env): LegalInfo {
   const ads = adsConfig(env).mode === "live";
