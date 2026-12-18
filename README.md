@@ -439,6 +439,10 @@ Ziyaretçi hesabı yok; yönetici hesabı ayrı, **yalnız davetle** açılır, 
   gerekçe + authenticator koduyla yeni bağlantı üretilir. Eski gizli bağlantı anında geçersiz olur; sahibin
   açık oturumları bozulmaz. Token yalnız o yanıtta gösterilir, saklanmaz; denetime `owner_link_reissued`
   yazılır (token yazılmaz). Bağlantıyı yalnız sahip olduğundan emin olunan kişiye, özel mesajla verin.
+- **Göndericiye yeni düzenleme bağlantısı** (`super_admin`): Düzenleme bağlantısını kaybeden göndericinin
+  hatırası kutu + hatırada yazdığı adla bulunur (büyük/küçük harf, İ/ı ve aksan farkı önemsiz). Yöneticiye
+  içerik ya da diğer gönderenlerin adları gösterilmez; ad tek bir hatırayla eşleşmezse işlem yapılmaz.
+  Gerekçe + authenticator kodu zorunlu, eski düzenleme bağlantısı geçersiz olur, denetime `edit_link_reissued`.
 - **Şikâyet kuyruğu**: durum (açık/incelemede/kapalı), öncelik (tehdit = 1), üstlenme, karar ve gerekçe.
   İçerik varsayılan **görünmez**; moderatör gerekçe yazınca görür ve bu `content_view` olarak denetime
   yazılır. Medya da yalnız o görüntülemeden sonra 2 saat açılır. Kararlar: uygun (herkese açık görünüme

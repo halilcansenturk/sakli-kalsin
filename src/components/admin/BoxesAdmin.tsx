@@ -123,7 +123,8 @@ function BoxItem({ box, canDelete, onChanged }: { box: Box; canDelete: boolean; 
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const [newLink, setNewLink] = useState<string | null>(null);
+  const [newLink, setNewLink] = useState<{ kind: "owner" | "edit"; url: string } | null>(null);
+  const [senderName, setSenderName] = useState("");
   const [copied, setCopied] = useState(false);
   const post = async (body: Record<string, unknown>) => {
     setBusy(true);
@@ -141,7 +142,18 @@ function BoxItem({ box, canDelete, onChanged }: { box: Box; canDelete: boolean; 
     if (!r.ok) return setMsg(adminError(r.code, r.fields));
     setCode("");
     setCopied(false);
-    setNewLink(`${window.location.origin}/access/${box.slug}#${r.data.ownerToken}`);
+    setNewLink({ kind: "owner", url: `${window.location.origin}/access/${box.slug}#${r.data.ownerToken}` });
+  };
+  const reissueEdit = async () => {
+    if (!window.confirm(`"${box.displayName}" kutusunda "${senderName.trim()}" adıyla bırakılan hatıra için yeni düzenleme bağlantısı oluşturulacak. O hatıranın eski düzenleme bağlantısı hemen geçersiz olur. Bunu yalnız hatırayı yazan kişiye ver.`)) return;
+    setBusy(true);
+    setMsg(null);
+    const r = await api<{ editToken: string }>("POST", "/api/admin/boxes", { action: "reissueEditLink", slug: box.slug, senderName, reason, code });
+    setBusy(false);
+    if (!r.ok) return setMsg(adminError(r.code, r.fields));
+    setCode("");
+    setCopied(false);
+    setNewLink({ kind: "edit", url: `${window.location.origin}/edit/${box.slug}#${r.data.editToken}` });
   };
   return (
     <article className={`${aCard} flex flex-col gap-3`}>
@@ -184,13 +196,26 @@ function BoxItem({ box, canDelete, onChanged }: { box: Box; canDelete: boolean; 
           </button>
         </div>
       ) : null}
+      {canDelete ? (
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="flex min-w-48 flex-1 flex-col gap-1 text-sm text-cream">
+            Hatıra düzenleme bağlantısı: gönderenin hatırada yazdığı ad
+            <input className={aInput} value={senderName} onChange={(e) => setSenderName(e.target.value)} maxLength={40} placeholder="Örn. Ayşe" />
+          </label>
+          <button type="button" className={aBtnQuiet} disabled={busy || !senderName.trim()} onClick={() => void reissueEdit()}>
+            Düzenleme bağlantısı oluştur
+          </button>
+        </div>
+      ) : null}
       {newLink ? (
         <div className="flex flex-col gap-2 rounded-xl border border-error p-3 text-sm">
-          <strong className="text-cream">Yeni gizli bağlantı (yalnız şimdi gösteriliyor)</strong>
-          <p className="text-muted">Bunu yalnız kutunun sahibine, özel mesajla gönder. Sayfadan çıkınca bir daha gösterilmez; kaybolursa yenisini oluşturman gerekir.</p>
+          <strong className="text-cream">{newLink.kind === "owner" ? "Yeni gizli bağlantı" : "Yeni düzenleme bağlantısı"} (yalnız şimdi gösteriliyor)</strong>
+          <p className="text-muted">
+            {newLink.kind === "owner" ? "Bunu yalnız kutunun sahibine" : "Bunu yalnız hatırayı yazan kişiye"}, özel mesajla gönder. Sayfadan çıkınca bir daha gösterilmez; kaybolursa yenisini oluşturman gerekir.
+          </p>
           <div className="flex flex-wrap gap-2">
-            <input readOnly className={`${aInput} min-w-0 flex-1 font-mono text-xs`} value={newLink} onFocus={(e) => e.currentTarget.select()} aria-label="Yeni gizli bağlantı" />
-            <button type="button" className={aBtnQuiet} onClick={() => { void navigator.clipboard.writeText(newLink).then(() => setCopied(true)); }}>
+            <input readOnly className={`${aInput} min-w-0 flex-1 font-mono text-xs`} value={newLink.url} onFocus={(e) => e.currentTarget.select()} aria-label="Yeni bağlantı" />
+            <button type="button" className={aBtnQuiet} onClick={() => { void navigator.clipboard.writeText(newLink.url).then(() => setCopied(true)); }}>
               {copied ? "Kopyalandı" : "Kopyala"}
             </button>
             <button type="button" className={aBtnQuiet} onClick={() => setNewLink(null)}>Gizle</button>

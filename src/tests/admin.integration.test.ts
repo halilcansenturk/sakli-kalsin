@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "@/lib/server/db";
 import { AppError } from "@/lib/server/errors";
 import { createBox, exchangeOwnerToken, getOwnerView, getPublicBox } from "@/lib/server/boxes";
-import { submitMemory } from "@/lib/server/memories";
+import { exchangeSenderToken, submitMemory } from "@/lib/server/memories";
 import { getPublicMemories, setVisibility } from "@/lib/server/public-box";
 import { readJson } from "@/lib/server/http";
 import { riskFlags } from "@/lib/server/moderation";
@@ -14,7 +14,7 @@ import {
   adminFromSession, createInvite, finishSetup, loginPassword, loginTotp, requireAdmin, startSetup, type Admin,
 } from "@/lib/server/admin/auth";
 import {
-  adminDeleteBox, adminDeleteBoxes, adminReissueOwnerLink, authorizeAdminMedia, decideReport, getDashboard, listAdmins, listAudit, listReports, setAdminRole, setBoxStatus,
+  adminDeleteBox, adminDeleteBoxes, adminReissueEditLink, adminReissueOwnerLink, authorizeAdminMedia, decideReport, getDashboard, listAdmins, listAudit, listReports, setAdminRole, setBoxStatus,
   setSetting, viewReportedContent,
 } from "@/lib/server/admin/ops";
 import { BEFORE, UNLOCK, ctxAt, freshDb } from "./helpers/db";
@@ -245,6 +245,25 @@ describe("işletme anahtarları ve kutu yönetimi", () => {
     const audit = await listAudit(at(t), superAdmin, null);
     expect(audit.entries.map((e) => e.action)).toContain("owner_link_reissued");
     expect(JSON.stringify(audit)).not.toContain(r.ownerToken);
+  });
+
+  it("yeni düzenleme bağlantısı: gönderen adıyla bulunur (harf/İ farkı önemsiz), eski geçersiz olur; eşleşme tek değilse yapılmaz", async () => {
+    const b = await createBox(at(T0), { displayName: "Hatıralar", email: "" }, null);
+    const m = await submitMemory(at(T0), b.slug, undefined, { senderName: "Teslime", message: "Mutlu yıllar" }, null);
+    await submitMemory(at(T0), b.slug, undefined, { senderName: "Ali", message: "Selam" }, null);
+    await submitMemory(at(T0), b.slug, undefined, { senderName: "ali ", message: "İkinci Ali" }, null);
+    const t = T0 + 160 * 60_000;
+    const why = "Gönderen telefonunu değiştirdi";
+    expect(await code(adminReissueEditLink(at(t), superAdmin, b.slug, "Ayşe", why, totpAt(superSecret, t)))).toBe("invalid_input:noMatch");
+    expect(await code(adminReissueEditLink(at(t), superAdmin, b.slug, "ALİ", why, totpAt(superSecret, t)))).toBe("invalid_input:ambiguous");
+    expect(await code(adminReissueEditLink(at(t), superAdmin, b.slug, "  ", why, totpAt(superSecret, t)))).toBe("invalid_input:required");
+    expect(await code(adminReissueEditLink(at(t), superAdmin, b.slug, "teslime", why, "000000"))).toBe("reauth_required");
+    const r = await adminReissueEditLink(at(t), superAdmin, b.slug, "TESLİME", why, totpAt(superSecret, t));
+    expect(await code(exchangeSenderToken(at(t), b.slug, m.editToken))).toBe("unauthorized");
+    expect((await exchangeSenderToken(at(t), b.slug, r.editToken)).sessionToken).toBeTruthy();
+    const audit = await listAudit(at(t), superAdmin, null);
+    expect(audit.entries.map((e) => e.action)).toContain("edit_link_reissued");
+    expect(JSON.stringify(audit)).not.toMatch(new RegExp(`Teslime|Mutlu yıllar|${r.editToken}`));
   });
 
   it("toplu silme: tek kod, tek işlem; biri yoksa hiçbiri silinmez", async () => {

@@ -413,6 +413,56 @@ export async function adminReissueOwnerLink(ctx: Ctx, admin: Admin, slug: unknow
   return { ownerToken: token };
 }
 
+/** Ad karşılaştırması: büyük/küçük harf, Türkçe İ/ı, aksan ve fazla boşluk fark etmez. */
+export function foldName(v: string): string {
+  return v
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLocaleLowerCase("tr")
+    .replace(/ı/g, "i")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Düzenleme bağlantısını kaybeden göndericiye yeni bağlantı: yalnız super_admin, gerekçe + yeniden TOTP.
+ * Hatıra, kutu ve göndericinin yazdığı adla bulunur; yöneticiye içerik ya da başka gönderenlerin adları
+ * gösterilmez. Ad tek bir hatırayla eşleşmezse işlem yapılmaz. Eski düzenleme bağlantısı geçersiz olur.
+ */
+export async function adminReissueEditLink(
+  ctx: Ctx,
+  admin: Admin,
+  slug: unknown,
+  senderName: unknown,
+  reason: unknown,
+  code: unknown,
+) {
+  need(admin, "super_admin");
+  const why = reasonOf(reason);
+  if (typeof senderName !== "string" || !foldName(senderName)) throw new AppError("invalid_input", { senderName: "required" });
+  const want = foldName(senderName);
+  const id = await boxIdBySlug(ctx, slug);
+  const rows = await ctx.db.query<{ id: string; sender_name: string | null }>(
+    "select id, sender_name from memories where box_id = $1 and status <> 'deleted'",
+    [id],
+  );
+  const hits = rows.filter((r) => r.sender_name && foldName(r.sender_name) === want);
+  if (hits.length === 0) throw new AppError("invalid_input", { senderName: "noMatch" });
+  if (hits.length > 1) throw new AppError("invalid_input", { senderName: "ambiguous" });
+  const memoryId = hits[0].id;
+  const token = randomToken();
+  await ctx.db.tx(async (q) => {
+    await reauth(ctx, q, admin, code);
+    await q.query(
+      `insert into sender_credentials (memory_id, token_hash, created_at) values ($1, $2, $3)
+       on conflict (memory_id) do update set token_hash = excluded.token_hash, created_at = excluded.created_at, revoked_at = null`,
+      [memoryId, hmac(ctx.secrets.senderTokenPepper, token), ctx.now],
+    );
+    await audit(q, ctx, admin.id, "edit_link_reissued", { kind: "memory", id: memoryId }, why);
+  });
+  return { editToken: token };
+}
+
 /** Toplu silme için tek seferde en fazla kutu sayısı. */
 export const BULK_DELETE_MAX = 50;
 

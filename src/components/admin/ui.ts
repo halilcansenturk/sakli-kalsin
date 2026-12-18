@@ -30,6 +30,9 @@ const FIELD: Record<string, string> = {
   "decision:notQuarantined": "Bu hatıra karantinada değil.",
   "decision:alreadyDeleted": "Bu hatıra zaten silinmiş.",
   "status:closed": "Bu şikâyet kapanmış.",
+  "senderName:required": "Gönderenin hatırada yazdığı adı gir.",
+  "senderName:noMatch": "Bu kutuda bu adla bırakılmış bir hatıra yok. Arkadaşına hatırada adını nasıl yazdığını sor.",
+  "senderName:ambiguous": "Bu kutuda bu adla birden çok hatıra var; bağlantı oluşturulmadı.",
 };
 
 export function adminError(code: string, fields?: Record<string, string>): string {
