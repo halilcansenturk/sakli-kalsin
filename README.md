@@ -234,6 +234,8 @@ Kutu açılışı e-posta servisinden bağımsızdır (servis çökse de tam vak
 Vercel Hobby planında cron günde en fazla bir kez çalışır; 5 dakikalık sıklık için Pro plan veya harici
 bir zamanlayıcı gerekir (karar ürün sahibinde). Son çalışmalar `cron_heartbeats` tablosunda tutulur.
 `vercel.json` ikisini de günde bir kez (03.00 ve 03.30 UTC) çalıştırır; Vercel `CRON_SECRET`'ı kendisi ekler.
+Sağlık kontrolü ikisini de 26 saatten eskiyse `stale` sayar (günlük çalışmaya göre). Açılış hatırlatmaları
+1 Ocak'ta ilk çalışmada (03.30 UTC = 06.30 TSİ) gönderilir; kutunun kendisi 00.00'da açılır.
 
 ### Vercel'e kurulum
 

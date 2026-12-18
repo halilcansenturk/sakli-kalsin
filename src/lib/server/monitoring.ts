@@ -76,8 +76,11 @@ export type Health = {
   version: string | null;
 };
 
-/** Zamanlayıcı bu süreden uzun çalışmadıysa "stale". */
-export const CRON_MAX_AGE_MS = { reminders: 20 * 60_000, cleanup: 26 * 3600_000 } as const;
+/**
+ * Zamanlayıcı bu süreden uzun çalışmadıysa "stale". vercel.json ikisini de günde bir kez çalıştırır (Hobby sınırı);
+ * eşik bir günlük aralık + pay. Daha sık bir zamanlayıcıya geçilirse bu değerler küçültülmeli.
+ */
+export const CRON_MAX_AGE_MS = { reminders: 26 * 3600_000, cleanup: 26 * 3600_000 } as const;
 
 export async function checkHealth(
   getDb: () => Promise<Queryable>,

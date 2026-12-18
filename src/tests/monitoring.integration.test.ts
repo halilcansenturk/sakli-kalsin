@@ -59,9 +59,11 @@ describe("sağlık kontrolü", () => {
     await heartbeat(ctxAt(db, NOW.getTime() - 5 * 60_000), "reminders", "{}");
     await heartbeat(ctxAt(db, NOW.getTime() - 2 * 3600_000), "cleanup", "{}");
     expect((await checkHealth(async () => db, NOW, { mailConfigured: true, version: "abc1234" })).status).toBe("ok");
-    const later = new Date(NOW.getTime() + 30 * 60_000);
+    // Günde bir çalışan zamanlayıcı ertesi güne kadar ok sayılır.
+    expect((await checkHealth(async () => db, new Date(NOW.getTime() + 20 * 3600_000), { mailConfigured: true })).checks.reminders).toBe("ok");
+    const later = new Date(NOW.getTime() + 25 * 3600_000);
     const h = await checkHealth(async () => db, later, { mailConfigured: false });
-    expect(h.checks).toEqual({ db: "ok", reminders: "stale", cleanup: "ok", mail: "off" });
+    expect(h.checks).toEqual({ db: "ok", reminders: "ok", cleanup: "stale", mail: "off" });
     expect(h.status).toBe("degraded");
   });
 
