@@ -423,6 +423,17 @@ const tr = {
     missing: "Bu bağlantı eksik görünüyor. Gizli erişim bağlantını eksiksiz kopyaladığından emin ol.",
     invalid: "Bu gizli bağlantı geçersiz ya da kutu silinmiş.",
   },
+  bridge: {
+    senderTitle: "Bu kutuya daha önce hatıra bıraktın mı?",
+    senderBody: "Site adresimiz 9 Aralık'ta değişti. Hatıranı ondan önce bu telefondan ya da bilgisayardan bıraktıysan seni tanıyabiliriz; hatıranı yeniden düzenleyebilirsin.",
+    ownerTitle: "Kutunu 9 Aralık'tan önce mi oluşturdun?",
+    ownerBody: "Site adresimiz o gün değişti. Kutunu bu telefondan ya da bilgisayardan oluşturduysan seni tanıyabiliriz.",
+    cta: "Beni tanı",
+    working: "Seni tanımaya çalışıyoruz…",
+    none: "Bu tarayıcıda eski kaydını bulamadık. Hatıranı ya da kutunu hangi telefon ve tarayıcıdan oluşturduysan oradan dene. Instagram veya WhatsApp içinden açtıysan yine oradan aç. Gizli bağlantını kaydettiysen onu da kullanabilirsin.",
+    failed: "Bu bağlantının süresi dolmuş. Kutu sayfasına dönüp \"Beni tanı\"ya yeniden bas.",
+    back: "Kutu sayfasına dön",
+  },
   edit: {
     title: "Hatıranı düzenle",
     remaining: "Kalan düzenleme hakkın: {count}/5",

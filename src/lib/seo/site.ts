@@ -7,7 +7,7 @@
  */
 export const PUBLIC_PAGES = ["/", "/create", "/privacy", "/terms", "/community-guidelines", "/contact"] as const;
 
-export const DISALLOW = ["/api/", "/box/", "/access/", "/edit/", "/admin", "/dev/", "/recover", "/verify-email", "/unsubscribe"];
+export const DISALLOW = ["/api/", "/box/", "/access/", "/bridge/", "/edit/", "/admin", "/dev/", "/recover", "/verify-email", "/unsubscribe"];
 
 /** Yapılandırılmış site adresi (sondaki / olmadan); yoksa null — uydurma alan adı yazılmaz. */
 export function siteOrigin(env: Record<string, string | undefined> = process.env): string | null {

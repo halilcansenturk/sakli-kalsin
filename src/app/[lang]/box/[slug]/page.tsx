@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import { BridgePrompt } from "@/components/box/BridgeViews";
+import { bridgeOutUrl, isLegacyBox } from "@/lib/server/bridge";
 import { lang } from "next/root-params";
 import { getDictionary } from "@/lib/i18n";
 import { defaultLocale, isLocale } from "@/lib/i18n/config";
@@ -55,6 +57,7 @@ async function OwnerContent({
         <Card className="text-center">
           <h1 className="font-display text-2xl text-cream">{noAccess.title}</h1>
           <p className="mt-2 text-muted">{noAccess.body}</p>
+          {(await isLegacyBox(ctx, slug)) ? <BridgePrompt kind="box" href={bridgeOutUrl(slug, "box")} /> : null}
           <LostAccessActions slug={slug} />
         </Card>
       );

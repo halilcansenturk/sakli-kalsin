@@ -14,6 +14,8 @@ import { visitorState } from "@/lib/server/memories";
 import { readCookie, senderCookie, visitorCookie } from "@/lib/server/http";
 import { isBoxPublic } from "@/lib/server/public-box";
 import Link from "next/link";
+import { BridgePrompt } from "@/components/box/BridgeViews";
+import { bridgeOutUrl, isLegacyBox } from "@/lib/server/bridge";
 
 /**
  * Paylaşım önizlemesi: yalnız görünen isim (escape React/Next tarafından yapılır, uzunluk sınırlı).
@@ -73,8 +75,11 @@ async function PublicBoxContent({ params, linkLabel }: { params: Promise<{ slug:
     status = v.hasMemory ? { kind: "already", canEdit: v.canEdit } : { kind: "open" };
   }
   const isPublic = await isBoxPublic(ctx, slug);
+  // Alan adı taşımasından önce yazılmış hatıranın sahibi burada tanınmayabilir: "Beni tanı" sunulur.
+  const showBridge = status.kind === "open" && (await isLegacyBox(ctx, slug));
   return (
     <>
+      {showBridge ? <BridgePrompt kind="h" href={bridgeOutUrl(slug, "h")} /> : null}
       {isPublic ? (
         <Link
           href={`/h/${slug}/memories`}

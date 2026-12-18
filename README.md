@@ -244,6 +244,13 @@ bir zamanlayıcı gerekir (karar ürün sahibinde). Son çalışmalar `cron_hear
   308 ile yönlendirilir; `NEXT_PUBLIC_SITE_URL` alan adına çevrilip yeniden yayınlanır (paylaşım
   bağlantıları, sitemap ve e-posta bağlantıları bu değişkenden üretilir). `NEXT_PUBLIC_` değişkenleri
   Vercel'de "Config" türünde tutulmalı; "Secret" türündeki bir değişkenin türü sonradan değiştirilemez.
+- **Alan adı köprüsü** (`lib/server/bridge.ts`): Çerezler adrese bağlı olduğu için 9 Aralık 2026'dan önce
+  `sakli-kalsin.vercel.app`'te kutu oluşturan ya da hatıra bırakan kişiyi yeni adres tanımaz. Bu yüzden
+  `sakli-kalsin.vercel.app` Vercel → Domains'te **yönlendirmesiz** bırakılır; yönlendirme `vercel.json`'daki
+  host kuralıyla yapılır ve yalnız `/api/bridge/out` hariç tutulur. Taşımadan önceki kutularda, tanınmayan
+  ziyaretçiye "Beni tanı" düğmesi gösterilir. Düğme eski adresteki çerezi okur, geçerli oturumu 5 dakikalık
+  şifreli paketle URL fragment'ında yeni adrese taşır (`/bridge/[slug]` → `POST /api/bridge/in`). Yeni oturum
+  ya da yetki üretilmez, veritabanına yazılmaz.
 
 ### Yedek
 

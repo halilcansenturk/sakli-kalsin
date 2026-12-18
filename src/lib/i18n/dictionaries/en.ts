@@ -423,6 +423,17 @@ const en: Dictionary = {
     missing: "This link looks incomplete. Make sure you copied your secret access link in full.",
     invalid: "This secret link is invalid or the box has been deleted.",
   },
+  bridge: {
+    senderTitle: "Have you already left a memory in this box?",
+    senderBody: "Our site address changed on 9 December. If you left your memory before then from this phone or computer, we can recognise you so you can edit it again.",
+    ownerTitle: "Did you create your box before 9 December?",
+    ownerBody: "Our site address changed that day. If you created your box from this phone or computer, we can recognise you.",
+    cta: "Recognise me",
+    working: "Trying to recognise you…",
+    none: "We couldn't find your earlier session in this browser. Try the phone and browser you used to create the memory or box. If you opened it inside Instagram or WhatsApp, open it there again. If you saved your secret link, you can use that too.",
+    failed: "This link has expired. Go back to the box page and tap \"Recognise me\" again.",
+    back: "Back to the box page",
+  },
   edit: {
     title: "Edit your memory",
     remaining: "Edits left: {count}/5",
