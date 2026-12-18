@@ -217,6 +217,11 @@ Kutu açılışı e-posta servisinden bağımsızdır (servis çökse de tam vak
 - **Geri dönme/şikâyet:** `POST /api/email/webhook` (Resend/Svix imzası) → adres bastırılır, hatırlatmalar kapanır.
 - **Gönderici:** `RESEND_API_KEY` + `MAIL_FROM` varsa Resend. Yoksa geliştirmede **gönderilmez**,
   `.data/mail-sink/` altına `.json` + `.html` yazılır; production'da işler kuyrukta bekler.
+- **Başarısız e-postalar:** Kalıcı hata (4xx) ya da 6 denemeden sonra iş `failed` olur. Yönetim panelinin
+  E-posta bölümünde başarısızlık nedenleri (`http_401` vb.) görünür; sorun giderildikten sonra süper yönetici
+  "Başarısız e-postaları yeniden gönder" ile gerekçe yazarak hepsini yeniden kuyruğa alır. `/api/health`'teki
+  `mail: ok` yalnız değişkenlerin tanımlı olduğunu söyler; anahtarın doğru olduğunu Resend → API keys'teki
+  "Last used" sütunundan kontrol edin. Değerler okunurken baştaki/sondaki boşluklar kırpılır.
 
 ### Zamanlayıcı (cron)
 

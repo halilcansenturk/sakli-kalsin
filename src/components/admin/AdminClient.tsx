@@ -70,3 +70,37 @@ export function SettingsCard({ initial, canEdit }: { initial: Record<string, boo
     </div>
   );
 }
+
+/** Başarısız e-postaları yeniden gönder (yalnız super_admin): gerekçe zorunlu, denetime yazılır. */
+export function RetryEmailsCard({ failed }: { failed: number }) {
+  const router = useRouter();
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const run = async () => {
+    setBusy(true);
+    setMsg(null);
+    const r = await api<{ requeued: number }>("POST", "/api/admin/email-retry", { reason });
+    setBusy(false);
+    if (!r.ok) return setMsg({ ok: false, text: adminError(r.code, r.fields) });
+    setReason("");
+    setMsg({ ok: true, text: `${r.data.requeued} e-posta yeniden kuyruğa alındı; gönderim başladı. Birkaç dakika sonra sayfayı yenile.` });
+    router.refresh();
+  };
+  return (
+    <div className="mt-3 flex flex-wrap items-end gap-2">
+      <label className="flex min-w-48 flex-1 flex-col gap-1 text-sm text-cream">
+        Gerekçe (zorunlu)
+        <input className={aInput} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder="Örn. API anahtarı düzeltildi" />
+      </label>
+      <button type="button" className={aBtnQuiet} disabled={busy || failed === 0} onClick={() => void run()}>
+        Başarısız {failed} e-postayı yeniden gönder
+      </button>
+      {msg ? (
+        <p role={msg.ok ? "status" : "alert"} className={`w-full text-sm ${msg.ok ? "text-cream" : "text-error"}`}>
+          {msg.text}
+        </p>
+      ) : null}
+    </div>
+  );
+}

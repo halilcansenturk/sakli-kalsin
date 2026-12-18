@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { withAdmin } from "@/components/admin/AdminShell";
-import { SettingsCard } from "@/components/admin/AdminClient";
+import { RetryEmailsCard, SettingsCard } from "@/components/admin/AdminClient";
 import { aCard } from "@/components/admin/ui";
 import { getDashboard } from "@/lib/server/admin/ops";
 import { hasRole } from "@/lib/server/admin/auth";
@@ -128,6 +128,16 @@ export default function AdminHome() {
                   <Stat key={k} label={`Kuyruk: ${k}`} value={v} />
                 ))}
               </div>
+              {Object.keys(d.email.failedReasons).length ? (
+                <p className="mt-3 text-sm text-muted">
+                  Başarısızlık nedenleri:{" "}
+                  {Object.entries(d.email.failedReasons)
+                    .map(([k, v]) => `${k} (${v})`)
+                    .join(", ")}
+                  . <code>http_401</code>/<code>http_403</code> genelde API anahtarı ya da gönderen adresi sorunudur.
+                </p>
+              ) : null}
+              {hasRole(admin, "super_admin") && (d.email.outbox.failed ?? 0) > 0 ? <RetryEmailsCard failed={d.email.outbox.failed ?? 0} /> : null}
             </Section>
             <Section title="Sistem ve maliyet">
               <div className={grid}>

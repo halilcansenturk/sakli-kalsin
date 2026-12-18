@@ -14,7 +14,7 @@ import {
   adminFromSession, createInvite, finishSetup, loginPassword, loginTotp, requireAdmin, startSetup, type Admin,
 } from "@/lib/server/admin/auth";
 import {
-  adminDeleteBox, adminDeleteBoxes, adminReissueEditLink, adminReissueOwnerLink, authorizeAdminMedia, decideReport, getDashboard, listAdmins, listAudit, listReports, setAdminRole, setBoxStatus,
+  adminDeleteBox, adminDeleteBoxes, adminReissueEditLink, adminRetryFailedEmails, adminReissueOwnerLink, authorizeAdminMedia, decideReport, getDashboard, listAdmins, listAudit, listReports, setAdminRole, setBoxStatus,
   setSetting, viewReportedContent,
 } from "@/lib/server/admin/ops";
 import { BEFORE, UNLOCK, ctxAt, freshDb } from "./helpers/db";
@@ -338,5 +338,25 @@ describe("içerik kuralları ve kodlama", () => {
     expect(await code(readJson(bad))).toBe("invalid_input:invalid_encoding");
     const ok = new NextRequest("http://x.test/api", { method: "POST", body: JSON.stringify({ m: "İzinli ışık ğüşöç" }) });
     expect((await readJson(ok)).m).toBe("İzinli ışık ğüşöç");
+  });
+});
+
+describe("başarısız e-postaları yeniden deneme", () => {
+  it("yalnız başarısızları kuyruğa alır, gerekçe zorunlu, denetime yazılır, panelde neden görünür", async () => {
+    const t = T0 + 10 * 60_000;
+    const b = await createBox(at(t), { displayName: "Posta", email: "" }, null);
+    await db.query(
+      `insert into email_outbox (box_id, kind, email_version, status, scheduled_at, next_attempt_at, attempts, last_error_code)
+       values ($1, 'verify', 1, 'failed', $2, $2, 6, 'http_401'), ($1, 'recover', 1, 'sent', $2, $2, 1, null)`,
+      [(await db.query<{ id: string }>("select id from boxes where public_slug = $1", [b.slug]))[0].id, new Date(t)],
+    );
+    expect((await getDashboard(at(t), superAdmin)).email.failedReasons.http_401).toBeGreaterThanOrEqual(1);
+    expect(await code(adminRetryFailedEmails(at(t), superAdmin, ""))).toBe("invalid_input:required");
+    const r = await adminRetryFailedEmails(at(t), superAdmin, "API anahtarı düzeltildi");
+    expect(r.requeued).toBeGreaterThanOrEqual(1);
+    const rows = await db.query<{ status: string; attempts: number }>("select status, attempts from email_outbox where kind in ('verify', 'recover')");
+    expect(rows.some((x) => x.status === "failed")).toBe(false);
+    expect(rows.some((x) => x.status === "sent")).toBe(true);
+    expect((await listAudit(at(t), superAdmin, null)).entries.map((e) => e.action)).toContain("email_retry_failed");
   });
 });

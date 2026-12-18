@@ -46,7 +46,7 @@ export type Dashboard = {
   /** Son 14 gün olay toplamları (gizlilik dostu sayaçlar; kanal kırılımıyla). */
   events: { event: string; channel: string; count: number }[];
   reports: { open: number; reviewing: number; resolved: number; dismissed: number; system: number };
-  email: { withEmail: number; verified: number; optIn: number; outbox: Record<string, number>; suppressed: number };
+  email: { withEmail: number; verified: number; optIn: number; outbox: Record<string, number>; failedReasons: Record<string, number>; suppressed: number };
   system: {
     mediaFiles: number;
     mediaBytes: number;
@@ -111,6 +111,13 @@ export async function getDashboard(ctx: Ctx, admin: Admin): Promise<Dashboard> {
     `select count(*)::int as with_email, count(verified_at)::int as verified,
             count(*) filter (where verified_at is not null and reminder_opt_in)::int as opt_in from box_emails`,
   );
+  const failedReasons = Object.fromEntries(
+    (
+      await q.query<{ code: string; n: number }>(
+        "select coalesce(last_error_code, 'bilinmiyor') as code, count(*)::int as n from email_outbox where status = 'failed' group by 1",
+      )
+    ).map((x) => [x.code, x.n]),
+  );
   const outbox = Object.fromEntries(
     (await q.query<{ status: string; n: number }>("select status, count(*)::int as n from email_outbox group by status")).map((x) => [x.status, x.n]),
   );
@@ -127,7 +134,7 @@ export async function getDashboard(ctx: Ctx, admin: Admin): Promise<Dashboard> {
     daily,
     events: await eventTotals(ctx),
     reports: r,
-    email: { withEmail: e.with_email, verified: e.verified, optIn: e.opt_in, outbox, suppressed: sup.n },
+    email: { withEmail: e.with_email, verified: e.verified, optIn: e.opt_in, outbox, failedReasons, suppressed: sup.n },
     system: {
       mediaFiles: media.n,
       mediaBytes: Number(media.bytes),
@@ -600,6 +607,24 @@ export async function adminDeleteBoxes(ctx: Ctx, admin: Admin, slugs: unknown, r
   });
   await flushDeletions(ctx, paths);
   return { deleted: rows.length };
+}
+
+/**
+ * Başarısız e-postaları yeniden kuyruğa alır (ör. yanlış API anahtarı düzeltildikten sonra). Yalnız super_admin,
+ * gerekçe zorunlu. Gönderim sırasında e-posta adresi değişmiş ya da kutu silinmişse iş her zamanki gibi iptal olur.
+ */
+export async function adminRetryFailedEmails(ctx: Ctx, admin: Admin, reason: unknown): Promise<{ requeued: number }> {
+  need(admin, "super_admin");
+  const why = reasonOf(reason);
+  return ctx.db.tx(async (q) => {
+    const rows = await q.query(
+      `update email_outbox set status = 'pending', attempts = 0, next_attempt_at = $1, lease_until = null, last_error_code = null
+        where status = 'failed' returning id`,
+      [ctx.now],
+    );
+    await audit(q, ctx, admin.id, "email_retry_failed", null, why, { count: rows.length });
+    return { requeued: rows.length };
+  });
 }
 
 /* ---------------- İşletme anahtarları ---------------- */

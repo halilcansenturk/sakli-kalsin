@@ -113,8 +113,9 @@ export function createMemoryMailer(): MemoryMailer {
 let cached: Mailer | null = null;
 export function getMailer(): Mailer {
   if (cached) return cached;
-  const key = process.env.RESEND_API_KEY;
-  const from = process.env.MAIL_FROM;
+  // Panele yapıştırılırken araya giren boşluk/satır sonu, Authorization başlığını bozup gönderimi düşürür.
+  const key = process.env.RESEND_API_KEY?.trim();
+  const from = process.env.MAIL_FROM?.trim();
   if (key && from) cached = createResendMailer(key, from);
   else if (process.env.NODE_ENV === "production") cached = createDisabledMailer();
   else cached = createSinkMailer();
