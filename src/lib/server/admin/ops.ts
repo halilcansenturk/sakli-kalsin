@@ -9,6 +9,7 @@ import { flushDeletions } from "../uploads";
 import { getSettings, SETTING_KEYS, type SettingKey, type Settings } from "../settings";
 import { isValidSlug } from "../slug";
 import { hmac, randomToken } from "../crypto";
+import { normalizeSongUrl } from "@/lib/validation/memory";
 import { audit, hasRole, isRole, reauth, type Admin, type Role } from "./auth";
 
 /**
@@ -424,43 +425,150 @@ export function foldName(v: string): string {
     .trim();
 }
 
+function levenshtein(a: string, b: string): number {
+  const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let diag = prev[0];
+    prev[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const up = prev[j];
+      prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diag = up;
+    }
+  }
+  return prev[b.length];
+}
+
+/** Yakın yazım: bir iki harf farkı, ad + soyad ya da baştan kısaltma ("Teslim" ~ "Teslime Yılmaz"). */
+export function nameIsClose(want: string, got: string): boolean {
+  if (!want || !got) return false;
+  const near = (a: string, b: string) => {
+    if (a === b) return true;
+    const short = Math.min(a.length, b.length);
+    if (short >= 4 && (a.startsWith(b) || b.startsWith(a))) return true;
+    return levenshtein(a, b) <= (Math.max(a.length, b.length) >= 6 ? 2 : 1);
+  };
+  if (near(want, got)) return true;
+  const gotWords = got.split(" ");
+  const wantWords = want.split(" ");
+  return wantWords.some((w) => w.length >= 3 && gotWords.some((g) => near(w, g)));
+}
+
+/** "YYYY-AA-GG" → o günün Türkiye saatiyle başı ve sonu. */
+function dayRange(v: unknown): [Date, Date] | null {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+  const from = new Date(`${v}T00:00:00+03:00`);
+  if (Number.isNaN(from.getTime())) return null;
+  return [from, new Date(from.getTime() + 86400_000)];
+}
+
+/** Şarkı bağlantısının kimliği: Spotify parça kimliği ya da YouTube video kimliği (YouTube ile YouTube Music aynı sayılır). */
+export function songKey(raw: string): string | null {
+  const n = normalizeSongUrl(raw);
+  if (!n) return null;
+  if (n.source === "spotify") return `sp:${n.url.split("/track/")[1]}`;
+  return `yt:${new URL(n.url).searchParams.get("v")}`;
+}
+
+const MEMORY_KINDS = ["message", "song", "audio", "photo"] as const;
+type MemoryKind = (typeof MEMORY_KINDS)[number];
+
+export type EditLinkCriteria = { senderName?: unknown; writtenOn?: unknown; keyword?: unknown; kind?: unknown };
+
 /**
  * Düzenleme bağlantısını kaybeden göndericiye yeni bağlantı: yalnız super_admin, gerekçe + yeniden TOTP.
- * Hatıra, kutu ve göndericinin yazdığı adla bulunur; yöneticiye içerik ya da başka gönderenlerin adları
- * gösterilmez. Ad tek bir hatırayla eşleşmezse işlem yapılmaz. Eski düzenleme bağlantısı geçersiz olur.
+ * Hatıra; göndericinin hatırladığı ad (birebir ya da yakın yazım), yazdığı gün, içerikte geçen bir kelime
+ * veya şarkı ve türü (mektup/şarkı/ses/fotoğraf) ile bulunur. Yöneticiye hiçbir ad, içerik ya da saat
+ * gösterilmez; yalnız "bulundu / bulunamadı / birden çok" döner. Her deneme bir authenticator kodu harcar ve
+ * denetime yazılır, böylece panelden art arda deneyip içerik tahmin edilemez. Ölçütler tek bir hatıraya
+ * inmezse işlem yapılmaz. Eski düzenleme bağlantısı geçersiz olur.
  */
 export async function adminReissueEditLink(
   ctx: Ctx,
   admin: Admin,
   slug: unknown,
-  senderName: unknown,
+  criteria: EditLinkCriteria,
   reason: unknown,
   code: unknown,
-) {
+): Promise<{ editToken: string; match: "exact" | "close" | "criteria" }> {
   need(admin, "super_admin");
   const why = reasonOf(reason);
-  if (typeof senderName !== "string" || !foldName(senderName)) throw new AppError("invalid_input", { senderName: "required" });
-  const want = foldName(senderName);
+  const filled = (v: unknown) => v !== undefined && v !== null && v !== "";
+  const want = typeof criteria.senderName === "string" ? foldName(criteria.senderName) : "";
+  const day = filled(criteria.writtenOn) ? dayRange(criteria.writtenOn) : null;
+  if (filled(criteria.writtenOn) && !day) throw new AppError("invalid_input", { writtenOn: "invalid" });
+  // Kelime alanına yapıştırılan şarkı bağlantısı (?si=… ekleriyle) şarkı kimliğine çevrilip birebir karşılaştırılır.
+  const songWanted = typeof criteria.keyword === "string" ? songKey(criteria.keyword) : null;
+  const keyword = !songWanted && typeof criteria.keyword === "string" ? foldName(criteria.keyword) : "";
+  if (filled(criteria.keyword) && !songWanted && [...keyword].length < 3) throw new AppError("invalid_input", { keyword: "tooShort" });
+  const kind = filled(criteria.kind) ? (criteria.kind as MemoryKind) : null;
+  if (kind && !MEMORY_KINDS.includes(kind)) throw new AppError("invalid_input", { kind: "invalid" });
+  if (!want && !day && !keyword && !songWanted && !kind) throw new AppError("invalid_input", { senderName: "required" });
   const id = await boxIdBySlug(ctx, slug);
-  const rows = await ctx.db.query<{ id: string; sender_name: string | null }>(
-    "select id, sender_name from memories where box_id = $1 and status <> 'deleted'",
+
+  // Kod, eşleşme sonucundan ÖNCE ve ayrı işlemde harcanır: sonuç ne olursa olsun geri alınmaz.
+  await ctx.db.tx((q) => reauth(ctx, q, admin, code));
+
+  let rows = await ctx.db.query<{
+    id: string; sender_name: string | null; created_at: Date; message: string | null; song_url: string | null;
+    song_title: string | null; artist_name: string | null; song_note: string | null;
+    audio_asset_id: string | null; photo_asset_id: string | null;
+  }>(
+    `select id, sender_name, created_at, message, song_url, song_title, artist_name, song_note, audio_asset_id, photo_asset_id
+       from memories where box_id = $1 and status <> 'deleted'`,
     [id],
   );
-  const hits = rows.filter((r) => r.sender_name && foldName(r.sender_name) === want);
-  if (hits.length === 0) throw new AppError("invalid_input", { senderName: "noMatch" });
-  if (hits.length > 1) throw new AppError("invalid_input", { senderName: "ambiguous" });
-  const memoryId = hits[0].id;
+  if (day) rows = rows.filter((r) => new Date(r.created_at) >= day[0] && new Date(r.created_at) < day[1]);
+  if (kind) {
+    rows = rows.filter((r) =>
+      kind === "message" ? !!r.message : kind === "song" ? !!r.song_url : kind === "audio" ? !!r.audio_asset_id : !!r.photo_asset_id,
+    );
+  }
+  if (songWanted) rows = rows.filter((r) => !!r.song_url && songKey(r.song_url) === songWanted);
+  if (keyword) {
+    rows = rows.filter((r) =>
+      [r.message, r.song_title, r.artist_name, r.song_note, r.song_url].some((f) => f && foldName(f).includes(keyword)),
+    );
+  }
+
+  const fail = async (field: string, value: string): Promise<never> => {
+    await audit(ctx.db, ctx, admin.id, "edit_link_not_found", { kind: "box", id: slug as string }, why);
+    throw new AppError("invalid_input", { [field]: value });
+  };
+
+  let pick: string | null = null;
+  let match: "exact" | "close" | "criteria" = "criteria";
+  const others = !!(day || keyword || songWanted || kind);
+  if (want) {
+    const exact = rows.filter((r) => r.sender_name && foldName(r.sender_name) === want);
+    const close = exact.length ? exact : rows.filter((r) => r.sender_name && nameIsClose(want, foldName(r.sender_name)));
+    if (close.length > 1) return fail("senderName", "ambiguous");
+    if (close.length === 1) {
+      pick = close[0].id;
+      match = exact.length ? "exact" : "close";
+    } else if (!others) {
+      return fail("senderName", "noMatch");
+    } else {
+      // Ad tutmadı: diğer ölçütler yalnız adsız bırakılanlar arasında aranır; başka adla yazılmış hatıra verilmez.
+      rows = rows.filter((r) => !r.sender_name);
+    }
+  }
+  if (!pick) {
+    if (rows.length === 0) return fail("match", "none");
+    if (rows.length > 1) return fail("match", "many");
+    pick = rows[0].id;
+  }
+
   const token = randomToken();
   await ctx.db.tx(async (q) => {
-    await reauth(ctx, q, admin, code);
     await q.query(
       `insert into sender_credentials (memory_id, token_hash, created_at) values ($1, $2, $3)
        on conflict (memory_id) do update set token_hash = excluded.token_hash, created_at = excluded.created_at, revoked_at = null`,
-      [memoryId, hmac(ctx.secrets.senderTokenPepper, token), ctx.now],
+      [pick, hmac(ctx.secrets.senderTokenPepper, token), ctx.now],
     );
-    await audit(q, ctx, admin.id, "edit_link_reissued", { kind: "memory", id: memoryId }, why);
+    await audit(q, ctx, admin.id, "edit_link_reissued", { kind: "memory", id: pick as string }, why);
   });
-  return { editToken: token };
+  return { editToken: token, match };
 }
 
 /** Toplu silme için tek seferde en fazla kutu sayısı. */

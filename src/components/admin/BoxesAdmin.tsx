@@ -125,6 +125,10 @@ function BoxItem({ box, canDelete, onChanged }: { box: Box; canDelete: boolean; 
   const [msg, setMsg] = useState<string | null>(null);
   const [newLink, setNewLink] = useState<{ kind: "owner" | "edit"; url: string } | null>(null);
   const [senderName, setSenderName] = useState("");
+  const [writtenOn, setWrittenOn] = useState("");
+  const [keyword, setKeyword] = useState("");
+  const [kind, setKind] = useState("");
+  const hasCriteria = !!(senderName.trim() || writtenOn || keyword.trim() || kind);
   const [copied, setCopied] = useState(false);
   const post = async (body: Record<string, unknown>) => {
     setBusy(true);
@@ -145,10 +149,10 @@ function BoxItem({ box, canDelete, onChanged }: { box: Box; canDelete: boolean; 
     setNewLink({ kind: "owner", url: `${window.location.origin}/access/${box.slug}#${r.data.ownerToken}` });
   };
   const reissueEdit = async () => {
-    if (!window.confirm(`"${box.displayName}" kutusunda "${senderName.trim()}" adıyla bırakılan hatıra için yeni düzenleme bağlantısı oluşturulacak. O hatıranın eski düzenleme bağlantısı hemen geçersiz olur. Bunu yalnız hatırayı yazan kişiye ver.`)) return;
+    if (!window.confirm(`"${box.displayName}" kutusunda verdiğin ölçütlere uyan tek hatıra için yeni düzenleme bağlantısı oluşturulacak. Her deneme bir authenticator kodu harcar. O hatıranın eski düzenleme bağlantısı hemen geçersiz olur. Bunu yalnız hatırayı yazan kişiye ver.`)) return;
     setBusy(true);
     setMsg(null);
-    const r = await api<{ editToken: string }>("POST", "/api/admin/boxes", { action: "reissueEditLink", slug: box.slug, senderName, reason, code });
+    const r = await api<{ editToken: string }>("POST", "/api/admin/boxes", { action: "reissueEditLink", slug: box.slug, senderName, writtenOn, keyword, kind, reason, code });
     setBusy(false);
     if (!r.ok) return setMsg(adminError(r.code, r.fields));
     setCode("");
@@ -197,15 +201,42 @@ function BoxItem({ box, canDelete, onChanged }: { box: Box; canDelete: boolean; 
         </div>
       ) : null}
       {canDelete ? (
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="flex min-w-48 flex-1 flex-col gap-1 text-sm text-cream">
-            Hatıra düzenleme bağlantısı: gönderenin hatırada yazdığı ad
-            <input className={aInput} value={senderName} onChange={(e) => setSenderName(e.target.value)} maxLength={40} placeholder="Örn. Ayşe" />
-          </label>
-          <button type="button" className={aBtnQuiet} disabled={busy || !senderName.trim()} onClick={() => void reissueEdit()}>
-            Düzenleme bağlantısı oluştur
-          </button>
-        </div>
+        <fieldset className="flex flex-col gap-2 rounded-xl border border-line p-3">
+          <legend className="px-1 text-sm font-semibold text-cream">Hatıra düzenleme bağlantısı</legend>
+          <p className="text-xs text-muted">
+            Göndericinin hatırladığı bir ya da birkaç bilgiyi gir. Ad, içerik ya da saat gösterilmez; yalnız tek bir hatıra
+            uyarsa bağlantı oluşur. Her deneme yeni bir authenticator kodu ister.
+          </p>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="flex min-w-40 flex-1 flex-col gap-1 text-sm text-cream">
+              Adı (yakın yazım da olur)
+              <input className={aInput} value={senderName} onChange={(e) => setSenderName(e.target.value)} maxLength={40} placeholder="Örn. Ayşe" />
+            </label>
+            <label className="flex flex-col gap-1 text-sm text-cream">
+              Yazdığı gün
+              <input type="date" className={`${aInput} w-44`} value={writtenOn} onChange={(e) => setWrittenOn(e.target.value)} />
+            </label>
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="flex min-w-48 flex-1 flex-col gap-1 text-sm text-cream">
+              Şarkı bağlantısı ya da hatırada geçen bir kelime
+              <input className={aInput} value={keyword} onChange={(e) => setKeyword(e.target.value)} maxLength={500} placeholder="Spotify/YouTube bağlantısı ya da kelime" />
+            </label>
+            <label className="flex flex-col gap-1 text-sm text-cream">
+              Türü
+              <select className={`${aInput} w-40`} value={kind} onChange={(e) => setKind(e.target.value)}>
+                <option value="">Fark etmez</option>
+                <option value="message">Mektup</option>
+                <option value="song">Şarkı</option>
+                <option value="audio">Ses</option>
+                <option value="photo">Fotoğraf</option>
+              </select>
+            </label>
+            <button type="button" className={aBtnQuiet} disabled={busy || !hasCriteria} onClick={() => void reissueEdit()}>
+              Düzenleme bağlantısı oluştur
+            </button>
+          </div>
+        </fieldset>
       ) : null}
       {newLink ? (
         <div className="flex flex-col gap-2 rounded-xl border border-error p-3 text-sm">

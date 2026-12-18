@@ -30,9 +30,14 @@ const FIELD: Record<string, string> = {
   "decision:notQuarantined": "Bu hatıra karantinada değil.",
   "decision:alreadyDeleted": "Bu hatıra zaten silinmiş.",
   "status:closed": "Bu şikâyet kapanmış.",
-  "senderName:required": "Gönderenin hatırada yazdığı adı gir.",
-  "senderName:noMatch": "Bu kutuda bu adla bırakılmış bir hatıra yok. Arkadaşına hatırada adını nasıl yazdığını sor.",
-  "senderName:ambiguous": "Bu kutuda bu adla birden çok hatıra var; bağlantı oluşturulmadı.",
+  "senderName:required": "En az bir ölçüt gir: ad, gün, hatırladığı bir kelime/şarkı ya da tür.",
+  "senderName:noMatch": "Bu ada benzeyen bir hatıra yok. Adını yazmamış olabilir: gün, kelime ya da tür ile dene.",
+  "senderName:ambiguous": "Bu ada benzeyen birden çok hatıra var. Gün, kelime ya da tür de ekleyip tekrar dene.",
+  "writtenOn:invalid": "Geçerli bir gün seç.",
+  "keyword:tooShort": "Kelime en az 3 harf olmalı.",
+  "kind:invalid": "Geçerli bir tür seç.",
+  "match:none": "Bu ölçütlere uyan hatıra yok. Ölçütü gevşet (ör. yalnız tür ya da daha kısa bir kelime) ve yeni kodla tekrar dene.",
+  "match:many": "Bu ölçütlere uyan birden çok hatıra var. Bir ölçüt daha ekleyip yeni kodla tekrar dene.",
 };
 
 export function adminError(code: string, fields?: Record<string, string>): string {

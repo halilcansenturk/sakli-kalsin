@@ -440,8 +440,13 @@ Ziyaretçi hesabı yok; yönetici hesabı ayrı, **yalnız davetle** açılır, 
   açık oturumları bozulmaz. Token yalnız o yanıtta gösterilir, saklanmaz; denetime `owner_link_reissued`
   yazılır (token yazılmaz). Bağlantıyı yalnız sahip olduğundan emin olunan kişiye, özel mesajla verin.
 - **Göndericiye yeni düzenleme bağlantısı** (`super_admin`): Düzenleme bağlantısını kaybeden göndericinin
-  hatırası kutu + hatırada yazdığı adla bulunur (büyük/küçük harf, İ/ı ve aksan farkı önemsiz). Yöneticiye
-  içerik ya da diğer gönderenlerin adları gösterilmez; ad tek bir hatırayla eşleşmezse işlem yapılmaz.
+  hatırası kutu + hatırada yazdığı adla (büyük/küçük harf, İ/ı ve aksan farkı önemsiz; birebir yoksa bir iki
+  harf farkı, ad + soyad ya da kısaltma), yazdığı gün (Türkiye saati), eklediği şarkının bağlantısı (Spotify/
+  YouTube kimliğiyle, `?si=` gibi ekler önemsiz), içerikte geçen bir kelime ve/veya tür ile bulunur. Ad verildi
+  ama tutmadıysa diğer ölçütler yalnız adsız hatıralar arasında arar. Yöneticiye içerik, ad ya da saat
+  gösterilmez; ölçütler tek bir hatıraya inmezse işlem yapılmaz. Her deneme, sonuç belli olmadan önce bir
+  authenticator kodu harcar ve denetime yazılır (`edit_link_not_found`); panelden art arda deneyerek içerik
+  tahmin edilemez.
   Gerekçe + authenticator kodu zorunlu, eski düzenleme bağlantısı geçersiz olur, denetime `edit_link_reissued`.
 - **Şikâyet kuyruğu**: durum (açık/incelemede/kapalı), öncelik (tehdit = 1), üstlenme, karar ve gerekçe.
   İçerik varsayılan **görünmez**; moderatör gerekçe yazınca görür ve bu `content_view` olarak denetime

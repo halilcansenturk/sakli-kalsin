@@ -247,23 +247,63 @@ describe("işletme anahtarları ve kutu yönetimi", () => {
     expect(JSON.stringify(audit)).not.toContain(r.ownerToken);
   });
 
-  it("yeni düzenleme bağlantısı: gönderen adıyla bulunur (harf/İ farkı önemsiz), eski geçersiz olur; eşleşme tek değilse yapılmaz", async () => {
-    const b = await createBox(at(T0), { displayName: "Hatıralar", email: "" }, null);
-    const m = await submitMemory(at(T0), b.slug, undefined, { senderName: "Teslime", message: "Mutlu yıllar" }, null);
-    await submitMemory(at(T0), b.slug, undefined, { senderName: "Ali", message: "Selam" }, null);
-    await submitMemory(at(T0), b.slug, undefined, { senderName: "ali ", message: "İkinci Ali" }, null);
-    const t = T0 + 160 * 60_000;
+  it("yeni düzenleme bağlantısı: ad, gün, şarkı bağlantısı, kelime ya da türle bulunur; her deneme kod harcar; içerik ve ad sızmaz", async () => {
+    const dayOf = (t: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date(t));
+    const D1 = T0;
+    const D2 = T0 + 2 * 86400_000;
+    const b = await createBox(at(D1), { displayName: "Hatıralar", email: "" }, null);
+    const m = await submitMemory(at(D1), b.slug, undefined, { senderName: "Teslime Yılmaz", message: "Mutlu yıllar" }, null);
+    await submitMemory(at(D1), b.slug, undefined, { senderName: "Ali", message: "Selam" }, null);
+    await submitMemory(at(D1), b.slug, undefined, { senderName: "ali ", message: "İkinci Ali" }, null);
+    const song = await submitMemory(at(D2), b.slug, undefined, { songUrl: "https://open.spotify.com/track/28y9MlWOi9lKqVxKGXlKCz" }, null);
+    const anon = await submitMemory(at(D2), b.slug, undefined, { message: "Kar yağarken yazdım" }, null);
     const why = "Gönderen telefonunu değiştirdi";
-    expect(await code(adminReissueEditLink(at(t), superAdmin, b.slug, "Ayşe", why, totpAt(superSecret, t)))).toBe("invalid_input:noMatch");
-    expect(await code(adminReissueEditLink(at(t), superAdmin, b.slug, "ALİ", why, totpAt(superSecret, t)))).toBe("invalid_input:ambiguous");
-    expect(await code(adminReissueEditLink(at(t), superAdmin, b.slug, "  ", why, totpAt(superSecret, t)))).toBe("invalid_input:required");
-    expect(await code(adminReissueEditLink(at(t), superAdmin, b.slug, "teslime", why, "000000"))).toBe("reauth_required");
-    const r = await adminReissueEditLink(at(t), superAdmin, b.slug, "TESLİME", why, totpAt(superSecret, t));
-    expect(await code(exchangeSenderToken(at(t), b.slug, m.editToken))).toBe("unauthorized");
-    expect((await exchangeSenderToken(at(t), b.slug, r.editToken)).sessionToken).toBeTruthy();
-    const audit = await listAudit(at(t), superAdmin, null);
-    expect(audit.entries.map((e) => e.action)).toContain("edit_link_reissued");
-    expect(JSON.stringify(audit)).not.toMatch(new RegExp(`Teslime|Mutlu yıllar|${r.editToken}`));
+    let n = 0;
+    // Her deneme ayrı bir 30 sn'lik adımda: kod tek kullanımlık.
+    const go = (c: Record<string, string>, ok = true) => {
+      const t = T0 + 3 * 86400_000 + ++n * 60_000;
+      return { t, p: adminReissueEditLink(at(t), superAdmin, b.slug, c, why, ok ? totpAt(superSecret, t) : "000000") };
+    };
+
+    expect(await code(go({}).p)).toBe("invalid_input:required");
+    expect(await code(go({ senderName: "teslim" }, false).p)).toBe("reauth_required");
+    expect(await code(go({ senderName: "Ayşe" }).p)).toBe("invalid_input:noMatch");
+    expect(await code(go({ senderName: "ALİ" }).p)).toBe("invalid_input:ambiguous");
+    expect(await code(go({ writtenOn: dayOf(D1) }).p)).toBe("invalid_input:many");
+    expect(await code(go({ writtenOn: "2026-13-45" }).p)).toBe("invalid_input:invalid");
+    expect(await code(go({ keyword: "ab" }).p)).toBe("invalid_input:tooShort");
+    expect(await code(go({ keyword: "hiç geçmeyen kelime" }).p)).toBe("invalid_input:none");
+
+    // Aynı kod ikinci kez: eşleşme sonucu ne olursa olsun kod harcanmıştır.
+    const once = go({ senderName: "Ayşe" });
+    await code(once.p);
+    expect(await code(adminReissueEditLink(at(once.t), superAdmin, b.slug, { senderName: "teslim" }, why, totpAt(superSecret, once.t)))).toBe("reauth_required");
+
+    // Yakın yazım: "teslim" ~ "Teslime Yılmaz".
+    const a1 = go({ senderName: "teslim" });
+    const r = await a1.p;
+    expect(r.match).toBe("close");
+    expect(await code(exchangeSenderToken(at(a1.t), b.slug, m.editToken))).toBe("unauthorized");
+    expect((await exchangeSenderToken(at(a1.t), b.slug, r.editToken)).sessionToken).toBeTruthy();
+    expect(JSON.stringify(r)).not.toMatch(/Teslime|Yılmaz|Mutlu/);
+
+    // WhatsApp'tan gelen uzun Spotify bağlantısı, ekleriyle.
+    const a2 = go({ keyword: "https://open.spotify.com/track/28y9MlWOi9lKqVxKGXlKCz?si=q9x_6Tx&utm_source=whatsapp" });
+    const r2 = await a2.p;
+    expect((await exchangeSenderToken(at(a2.t), b.slug, r2.editToken)).sessionToken).toBeTruthy();
+    expect(await code(exchangeSenderToken(at(a2.t), b.slug, song.editToken))).toBe("unauthorized");
+
+    // İçerikte geçen kelime + tür (büyük/küçük harf önemsiz).
+    const a3 = go({ keyword: "KAR YAĞARKEN", kind: "message" });
+    const r3 = await a3.p;
+    expect((await exchangeSenderToken(at(a3.t), b.slug, r3.editToken)).sessionToken).toBeTruthy();
+    expect(await code(exchangeSenderToken(at(a3.t), b.slug, anon.editToken))).toBe("unauthorized");
+
+    const audit = await listAudit(at(a3.t), superAdmin, null);
+    const actions = audit.entries.map((e) => e.action);
+    expect(actions.filter((x) => x === "edit_link_reissued")).toHaveLength(3);
+    expect(actions).toContain("edit_link_not_found");
+    expect(JSON.stringify(audit)).not.toMatch(new RegExp(`Teslime|Mutlu yıllar|Kar yağarken|28y9MlWOi9|${r.editToken}`));
   });
 
   it("toplu silme: tek kod, tek işlem; biri yoksa hiçbiri silinmez", async () => {
