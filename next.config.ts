@@ -86,6 +86,10 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // /teslime: public/teslime/index.html olarak duran tek sayfalık doğum günü hediyesi.
+  async rewrites() {
+    return { beforeFiles: [{ source: "/teslime", destination: "/teslime/index.html" }], afterFiles: [], fallback: [] };
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
@@ -94,6 +98,8 @@ const nextConfig: NextConfig = {
         source,
         headers: privateHeaders,
       })),
+      { source: "/teslime/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
+      { source: "/teslime", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
     ];
   },
 };

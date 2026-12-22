@@ -44,8 +44,8 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // API, Next iç dosyaları ve uzantılı statik dosyalar hariç her şey.
-    "/((?!api|_next|.*\\.[\\w]+$).*)",
+    // API, Next iç dosyaları, uzantılı statik dosyalar ve /teslime (public/teslime içindeki tek sayfalık hediye) hariç her şey.
+    "/((?!api|_next|teslime(?:/|$)|.*\\.[\\w]+$).*)",
   ],
 };
 
