@@ -103,6 +103,8 @@ kapi.addEventListener('click', () => {
   // ses motorunu dokunuşla aç; müzik onun üzerinden çalsın ki yumuşak kısılabilsin
   try {
     efekt = new (window.AudioContext || window.webkitAudioContext)(); efekt.resume();
+    // telefon ses motorunu bir an durdurursa (mikrofon, bildirim) hemen sürdür
+    efekt.addEventListener('statechange', () => { if (efekt.state !== 'running' && efekt.state !== 'closed') efekt.resume().catch(() => {}); });
     kazanc = efekt.createGain(); kazanc.gain.value = 0;
     efekt.createMediaElementSource(muzik).connect(kazanc).connect(efekt.destination);
   } catch { kazanc = null; muzik.volume = 0; }
@@ -110,7 +112,10 @@ kapi.addEventListener('click', () => {
   sesSeviyesi(0.9, 3);
   // mikrofon iznini şimdi iste
   izin = navigator.mediaDevices && navigator.mediaDevices.getUserMedia
-    ? navigator.mediaDevices.getUserMedia({ audio: true }).then(a => { a.getTracks().forEach(k => k.stop()); return true; }, () => false)
+    // mikrofonu şimdi açıp açık tutuyoruz: telefon ses moduna geçerken oluşan kısa kesinti, müzik sessizden
+    // yükselirken olsun, pastada değil. Yankı işleme kapalı ki iPhone müziği kısmasın.
+    ? navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+        .then(a => { akis = a; return true; }, () => false)
     : Promise.resolve(false);
   if (q.has('pasta')) return pastayaGec();      // deneme: doğrudan pastaya
   videoyuOynat();
@@ -153,7 +158,7 @@ ses.addEventListener('click', () => { muzik.muted = !muzik.muted; ses.textConten
 bastan.addEventListener('click', () => { bastan.style.display = 'none'; mikrofon.style.display = ''; videoyuOynat(); });
 
 // telefona üflemek: mikrofondaki uğultu kısa bir süre yüksek kalınca mumlar söner
-let kulak = null, efekt = null, izin = Promise.resolve(false);
+let kulak = null, efekt = null, akis = null, izin = Promise.resolve(false);
 
 // mum sönme sesi: kısa bir "fff" üflemesi, ardından her mumdan küçük bir "tıs"
 function sondurSesi() {
@@ -184,7 +189,7 @@ function sondurSesi() {
     o.connect(g).connect(efekt.destination); o.start(t); o.stop(t + 1.7);
   });
 }
-function kulagiKapat() { if (kulak) { kulak.akis.getTracks().forEach(k => k.stop()); kulak.ac.close().catch(() => {}); kulak = null; } }
+function kulagiKapat() { if (kulak) { try { kulak.kaynak.disconnect(); } catch {} kulak = null; } }
 function dokunarakSondur(mesaj) {
   mikrofon.innerHTML = mesaj;
   tuval.addEventListener('click', () => pasta.sondur(), { once: true });
@@ -193,23 +198,24 @@ async function dinle() {
   kulagiKapat();
   try {
     if (!(await izin)) throw new Error('izin yok');
-    const akis = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
-    const ac = new (window.AudioContext || window.webkitAudioContext)();
-    kulak = { akis, ac };
-    if (ac.state === 'suspended') {
-      ac.resume().catch(() => {});
-      document.addEventListener('click', () => ac.resume(), { once: true });
-    }
+    if (!akis || !efekt || akis.getAudioTracks().every(k => k.readyState === 'ended')) throw new Error('mikrofon yok');
+    const ac = efekt;                       // müzikle aynı ses motoru: ikinci motor açmak sesi kesiyor
+    if (ac.state !== 'running') ac.resume().catch(() => {});
     const an = ac.createAnalyser(); an.fftSize = 1024;
-    ac.createMediaStreamSource(akis).connect(an);
-    const veri = new Float32Array(an.fftSize); let sure = 0;
+    const kaynak = ac.createMediaStreamSource(akis); kaynak.connect(an);
+    kulak = { kaynak };
+    const benim = kulak;
+    const veri = new Float32Array(an.fftSize); let sure = 0, taban = 0, kare = 0;
     (function dongu() {
-      if (!kulak || kulak.ac !== ac) return;
+      if (kulak !== benim) return;
       an.getFloatTimeDomainData(veri);
       let t = 0; for (const v of veri) t += v * v;
       const seviye = Math.sqrt(t / veri.length);
       pasta.ruzgar = Math.min(1, seviye / 0.12);          // üfledikçe alevler eğilir
-      sure = seviye > 0.1 ? sure + 1 : Math.max(0, sure - 1);
+      // ilk saniyede ortamın (hoparlördeki müziğin) sesini öğren, üfleme onun belirgin üstünde olsun
+      if (kare < 60) { taban = Math.max(taban, seviye); kare++; requestAnimationFrame(dongu); return; }
+      const esik = Math.min(0.3, Math.max(0.1, taban * 2.2));
+      sure = seviye > esik ? sure + 1 : Math.max(0, sure - 1);
       if (sure > 10) { pasta.sondur(); kulagiKapat(); return; }
       if (!pasta.sondu) requestAnimationFrame(dongu); else kulagiKapat();
     })();
