@@ -85,13 +85,30 @@ video.addEventListener('timeupdate', () => { if (video.currentTime > 2.6) baslik
 const tuval = $('pasta'), alt = $('alt'), mikrofon = $('mikrofon'), bastan = $('bastan');
 
 // ------------------------------------------------------------------ akış
+// Lovesong ~117,05 vuruş/dk: bir ölçü 2,0505 sn, ilk ölçü başı 0,619. sn. Her çiçek sahnesi 14 sn'lik videoda
+// 7 ölçüye (14,353 sn) denk gelsin diye video %2,5 yavaş oynar ve şarkının bir ölçü başında başlar.
+const OLCU = 4 * 60 / 117.05, ILK_OLCU = 0.619, HIZ = 14 / (7 * OLCU);
+let kazanc = null, senkronBas = null, muzikCaliyor = false;
+function sesSeviyesi(hedef, sure) {
+  if (kazanc && efekt) {
+    const g = kazanc.gain, simdi = efekt.currentTime;
+    g.cancelScheduledValues(simdi); g.setValueAtTime(g.value, simdi); g.linearRampToValueAtTime(hedef, simdi + sure);
+  } else {
+    const bas = performance.now(), ilk = muzik.volume;
+    (function adim() { const k = Math.min(1, (performance.now() - bas) / (sure * 1000)); muzik.volume = ilk + (hedef - ilk) * k; if (k < 1) requestAnimationFrame(adim); })();
+  }
+}
 kapi.addEventListener('click', () => {
-  muzik.volume = 0; muzik.play().catch(() => {});
-  const bas = performance.now();
-  (function yukselt() { const k = Math.min(1, (performance.now() - bas) / 3000); muzik.volume = 0.9 * k; if (k < 1) requestAnimationFrame(yukselt); })();
   kapi.classList.add('gitti'); ses.style.display = 'block';
-  // ses efektleri için ses motorunu dokunuşla aç, mikrofon iznini şimdi iste
-  try { efekt = new (window.AudioContext || window.webkitAudioContext)(); efekt.resume(); } catch {}
+  // ses motorunu dokunuşla aç; müzik onun üzerinden çalsın ki yumuşak kısılabilsin
+  try {
+    efekt = new (window.AudioContext || window.webkitAudioContext)(); efekt.resume();
+    kazanc = efekt.createGain(); kazanc.gain.value = 0;
+    efekt.createMediaElementSource(muzik).connect(kazanc).connect(efekt.destination);
+  } catch { kazanc = null; muzik.volume = 0; }
+  muzik.play().then(() => { muzikCaliyor = true; }, () => {});
+  sesSeviyesi(0.9, 3);
+  // mikrofon iznini şimdi iste
   izin = navigator.mediaDevices && navigator.mediaDevices.getUserMedia
     ? navigator.mediaDevices.getUserMedia({ audio: true }).then(a => { a.getTracks().forEach(k => k.stop()); return true; }, () => false)
     : Promise.resolve(false);
@@ -100,12 +117,34 @@ kapi.addEventListener('click', () => {
 });
 function videoyuOynat() {
   pasta.aktif = false; tuval.classList.remove('acik'); alt.classList.remove('acik'); alt.style.opacity = 0;
-  kulagiKapat(); video.currentTime = 0; video.play().catch(() => {}); video.classList.add('acik');
+  kulagiKapat(); sesSeviyesi(0.9, 1.5);
+  video.pause(); video.currentTime = 0; video.defaultPlaybackRate = video.playbackRate = HIZ;
+  senkronBas = null;
+  const basla = () => { video.playbackRate = HIZ; video.play().catch(() => {}); video.classList.add('acik'); };
+  const bekleBasla = performance.now();
+  (function bekle() {           // şarkının bir sonraki ölçü başını bekle (en çok bir ölçü)
+    const mt = muzik.currentTime;
+    if (!muzikCaliyor || muzik.paused) {
+      if (performance.now() - bekleBasla < 1200) return requestAnimationFrame(bekle);
+      return basla();
+    }
+    if (senkronBas === null) senkronBas = ILK_OLCU + Math.ceil((mt + 0.08 - ILK_OLCU) / OLCU) * OLCU;
+    if (mt >= senkronBas - 0.015) return basla();
+    requestAnimationFrame(bekle);
+  })();
 }
+(function senkronTut() {        // video şarkıdan kayarsa yerine çek
+  if (senkronBas !== null && !video.paused && !video.ended && muzikCaliyor && !muzik.paused) {
+    const beklenen = (muzik.currentTime - senkronBas) * HIZ;
+    if (beklenen > 0 && beklenen < video.duration - 0.3 && Math.abs(video.currentTime - beklenen) > 0.2) video.currentTime = beklenen;
+  }
+  requestAnimationFrame(senkronTut);
+})();
 video.addEventListener('ended', pastayaGec);
 video.addEventListener('error', pastayaGec);      // video yoksa da pasta gelsin
 function pastayaGec() {
   video.classList.remove('acik'); baslik.classList.add('acik');
+  sesSeviyesi(0.3, 2.5);          // dilek anı: müzik yumuşakça kısılır
   pasta.basla();
   tuval.classList.add('acik');
   setTimeout(() => { if (!pasta.sondu) { alt.classList.add('acik'); alt.style.opacity = 1; dinle(); } }, 2600);
@@ -185,8 +224,17 @@ const pasta = (() => {
   const kucuk = document.createElement('canvas'), k = kucuk.getContext('2d');
   const isik = document.createElement('canvas'), ik = isik.getContext('2d');
   const maske = document.createElement('canvas');
+  const YAS = 21;   // mum sayısı
+  // mumlar üst katın üstüne iki halka hâlinde dizilir (birim: u), arkadakiler önce çizilir
+  const MUMLAR = (() => {
+    const liste = [], dis = Math.min(YAS, Math.ceil(YAS * 0.62)), ic = YAS - dis;
+    for (let i = 0; i < dis; i++) { const a = Math.PI * 2 * i / dis + 0.2; liste.push({ dx: Math.cos(a) * 16.5, dy: Math.sin(a) * 3.4 }); }
+    for (let i = 0; i < ic; i++) { const a = Math.PI * 2 * i / ic + 0.6; liste.push({ dx: Math.cos(a) * 8.5, dy: Math.sin(a) * 1.8 }); }
+    liste.forEach((m, n) => { m.h = 10.5 + 1.6 * Math.sin(n * 2.7); m.n = n; });
+    return liste.sort((a, b) => a.dy - b.dy);
+  })();
   const KELIME = 'iyikidoğdunbalımmmm*', DOLGU = 0.5, Y1 = 0.45, Y2 = 0.575, YB = 0.72;
-  let ruzgar = 0, C, R, cw, ch, dpr, olcek, aktif = false, t0 = 0, sondu = null, parcalar = [];
+  let konfeti = [], ruzgar = 0, C, R, cw, ch, dpr, olcek, aktif = false, t0 = 0, sondu = null, parcalar = [];
 
   function boyutla() {
     dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -263,24 +311,21 @@ const pasta = (() => {
       k.fillStyle = renk[n % 5];
       k.fillRect(cx + Math.cos(a) * r * yari * 0.85, y0 + Math.sin(a) * r * ry * 0.8, 0.9, 0.9);
     }
-    // mumlar
-    const mumlar = [-12, -6, 0, 6, 12];
-    for (const [n, dx] of mumlar.entries()) {
-      const x = cx + dx * u, ust = H * Y1 - (Math.abs(dx) < 1 ? 17 : 14) * u + (Math.abs(dx) === 6 ? -1 : 0) * u;
-      const alt = H * Y1 + (n % 2 ? 1.2 : -0.6) * u, w = 2.1 * u;
+    // mumlar (yaşı kadar)
+    for (const m of MUMLAR) {
+      const n = m.n, x = cx + m.dx * u, alt = H * Y1 + m.dy * u, ust = alt - m.h * u, w = 1.15 * u;
       const gm = k.createLinearGradient(x - w, 0, x + w, 0);
       gm.addColorStop(0, '#d48aa0'); gm.addColorStop(0.4, '#fff4f6'); gm.addColorStop(1, '#b06a80');
       k.fillStyle = gm; k.fillRect(x - w, ust, 2 * w, alt - ust);
-      k.fillStyle = 'rgba(240,110,140,.85)';
-      for (let y = ust + 1.5 * u; y < alt; y += 3 * u) { k.save(); k.translate(x, y); k.transform(1, -0.6, 0, 1, 0, 0); k.fillRect(-w, 0, 2 * w, 1.1 * u); k.restore(); }
-      k.fillStyle = '#3a2a22'; k.fillRect(x - 0.25 * u, ust - 1.6 * u, 0.5 * u, 1.6 * u);
-      // alev
+      k.fillStyle = n % 3 ? 'rgba(240,110,140,.85)' : 'rgba(150,200,255,.85)';
+      for (let y = ust + 1.2 * u; y < alt; y += 2.4 * u) { k.save(); k.translate(x, y); k.transform(1, -0.6, 0, 1, 0, 0); k.fillRect(-w, 0, 2 * w, 0.8 * u); k.restore(); }
+      k.fillStyle = '#3a2a22'; k.fillRect(x - 0.2 * u, ust - 1.2 * u, 0.4 * u, 1.2 * u);
       if (yanik > 0.01) {
         const tit = 1 + 0.12 * Math.sin(s * 17 + n * 3) + 0.08 * Math.sin(s * 29 + n);
-        const boy = 6.5 * u * tit * yanik, en = 2.3 * u * yanik, ay = ust - 1.4 * u, sal = (0.5 + 3 * ruzgar) * u * Math.sin(s * (5 + 12 * ruzgar) + n);
-        const hale = k.createRadialGradient(x, ay - boy * 0.4, 0, x, ay - boy * 0.4, 9 * u);
-        hale.addColorStop(0, `rgba(255,190,90,${0.45 * yanik})`); hale.addColorStop(1, 'rgba(255,150,60,0)');
-        k.fillStyle = hale; k.fillRect(x - 9 * u, ay - boy - 9 * u, 18 * u, 18 * u);
+        const boy = 4.4 * u * tit * yanik, en = 1.5 * u * yanik, ay = ust - 1.1 * u, sal = (0.4 + 2.4 * ruzgar) * u * Math.sin(s * (5 + 12 * ruzgar) + n);
+        const hale = k.createRadialGradient(x, ay - boy * 0.4, 0, x, ay - boy * 0.4, 6 * u);
+        hale.addColorStop(0, `rgba(255,190,90,${0.35 * yanik})`); hale.addColorStop(1, 'rgba(255,150,60,0)');
+        k.fillStyle = hale; k.fillRect(x - 6 * u, ay - boy - 6 * u, 12 * u, 12 * u);
         const ag = k.createRadialGradient(x, ay - boy * 0.25, 0, x, ay - boy * 0.4, boy);
         ag.addColorStop(0, '#fffbe8'); ag.addColorStop(0.35, '#ffe07a'); ag.addColorStop(0.75, '#ff9a3a'); ag.addColorStop(1, 'rgba(255,80,30,0)');
         k.fillStyle = ag;
@@ -316,6 +361,19 @@ const pasta = (() => {
     ctx.drawImage(isik, 0, 0, C * cw * dpr, R * ch * dpr);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     yazilar(s, t, giris);
+    if (konfeti.length) {
+      const hucre = Math.max(10, ch * dpr * 1.6);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (const p of konfeti) {
+        const yas = (t - p.d) / 1000; if (yas < 0) continue;
+        const y = p.y + p.vy * yas; if (y > tuval.height + 40) continue;
+        const x = p.x + Math.sin(yas * 2.2 + p.f) * p.sal * dpr;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(p.f + yas * p.don);
+        ctx.font = `bold ${Math.round(hucre * p.boy)}px Consolas, "Courier New", monospace`;
+        ctx.fillStyle = p.renk; ctx.globalAlpha = Math.min(1, yas * 3) * 0.95; ctx.fillText(p.harf, 0, 0); ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    }
     if (aktif) requestAnimationFrame(ciz);
   }
 
@@ -345,7 +403,7 @@ const pasta = (() => {
     get sondu() { return sondu; },
     set ruzgar(v) { ruzgar = ruzgar * 0.7 + v * 0.3; },
     basla() {
-      boyutla(); sondu = null; parcalar = []; t0 = performance.now();
+      boyutla(); sondu = null; parcalar = []; konfeti = []; t0 = performance.now();
       mikrofon.style.display = ''; mikrofon.innerHTML = 'gerçekten üfle 🙂<small>mikrofonuna doğru üfle</small>'; bastan.style.display = 'none';
       if (!aktif) { aktif = true; requestAnimationFrame(ciz); }
     },
@@ -354,10 +412,19 @@ const pasta = (() => {
       sondu = performance.now();
       sondurSesi();
       const W = C, H = R * olcek, u = Math.min(W, H * 0.5625) / 100, cx = W / 2;
-      for (const dx of [-12, -6, 0, 6, 12]) {
-        const ust = H * Y1 - (dx === 0 ? 17 : 14) * u - 3 * u;
-        for (let n = 0; n < 7; n++) parcalar.push({ tur: 'duman', x: cx + dx * u, y: ust, d: sondu + n * 90, omur: 2.6, f: n + dx });
+      for (const m of MUMLAR) {
+        const ust = H * Y1 + m.dy * u - m.h * u - 2.5 * u;
+        for (let n = 0; n < 4; n++) parcalar.push({ tur: 'duman', x: cx + m.dx * u, y: ust, d: sondu + n * 110 + m.n * 12, omur: 2.4, f: n + m.n });
       }
+      // harflerden konfeti yağmuru ve telefonda hafif titreşim
+      const KR = ['#ffd36b', '#ff9ec2', '#9fd8ff', '#b8f0a0', '#fff2d8', '#e9b86e', '#ff7a9a'], HARF = 'iyikidoğdunbalımmmm❤';
+      for (let n = 0; n < 170; n++) {
+        konfeti.push({ x: Math.random() * tuval.width, y: -Math.random() * tuval.height * 0.6 - 20, vy: (0.16 + Math.random() * 0.2) * tuval.height,
+          sal: 20 + Math.random() * 40, f: Math.random() * 6.3, don: (Math.random() - 0.5) * 6, harf: HARF[n % HARF.length],
+          renk: KR[n % KR.length], boy: (0.6 + Math.random() * 0.8), d: sondu + 600 + Math.random() * 900 });
+      }
+      try { navigator.vibrate && navigator.vibrate([70, 50, 140]); } catch {}
+      setTimeout(() => sesSeviyesi(0.9, 3), 1800);
       const renk = ['rgba(255,214,120,A)', 'rgba(255,170,190,A)', 'rgba(255,245,230,A)', 'rgba(160,210,255,A)'];
       for (let n = 0; n < 140; n++) {
         const a = Math.random() * Math.PI * 2, v = 6 + Math.random() * 22;
