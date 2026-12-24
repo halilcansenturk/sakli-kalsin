@@ -59,7 +59,7 @@
   <p class="izin">Sonunda bir sürpriz var: mikrofon izni sorulunca izin ver 🙂</p>
 </div>
 <div id="alt">
-  <div id="mikrofon">gerçekten üfle 🙂<small>mikrofonuna doğru ilerle</small></div>
+  <div id="mikrofon">gerçekten üfle 🙂<small>mikrofonuna doğru üfle</small></div>
   <button class="dugme" id="bastan" style="display:none">Baştan izle</button>
 </div>
 <button id="ses" aria-label="Sesi aç/kapat">♪</button>
@@ -346,7 +346,7 @@ const pasta = (() => {
     set ruzgar(v) { ruzgar = ruzgar * 0.7 + v * 0.3; },
     basla() {
       boyutla(); sondu = null; parcalar = []; t0 = performance.now();
-      mikrofon.style.display = ''; mikrofon.innerHTML = 'gerçekten üfle 🙂<small>mikrofonuna doğru ilerle</small>'; bastan.style.display = 'none';
+      mikrofon.style.display = ''; mikrofon.innerHTML = 'gerçekten üfle 🙂<small>mikrofonuna doğru üfle</small>'; bastan.style.display = 'none';
       if (!aktif) { aktif = true; requestAnimationFrame(ciz); }
     },
     sondur() {
