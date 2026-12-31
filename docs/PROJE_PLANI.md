@@ -656,8 +656,8 @@ Saklı Kalsın. Zamanı geldiğinde aç. 🤎
 
 ### 10.1 Canlı istatistikler
 
-- [ ] Ana sayfa üç gerçek sayaç: oluşturulan aktif kutu sayısı, hediye edilen aktif şarkı sayısı, kabul edilmiş aktif ses kayıtlarının toplam süresi (dakika). `audio_duration_ms` sunucuda doğrulanmış sürelerden toplanır; örn. 90 saniye = 1,5 dakika. Örnek sayıları gerçekmiş gibi gösterme.
-- [ ] Önerilen sayım tanımı: silinen/karantinadaki/spam kayıtlar hariç; düzenleme ek hatıra veya şarkı sayılmaz, eklenen/kaldırılan alan farkı uygulanır. Yönetici paneli yaşam boyu/toplam ve aktif sayıları ayrı gösterebilir. Sayaçların düşebileceğini normal kabul et.
+- [ ] Ana sayfa üç gerçek sayaç: bugüne kadar oluşturulan kutu sayısı (silinen kutu düşmez; ürün sahibinin 1 Ocak 2027 kararı), hediye edilen aktif şarkı sayısı, kabul edilmiş aktif ses kayıtlarının toplam süresi (dakika). `audio_duration_ms` sunucuda doğrulanmış sürelerden toplanır; örn. 90 saniye = 1,5 dakika. Örnek sayıları gerçekmiş gibi gösterme.
+- [ ] Önerilen sayım tanımı: silinen/karantinadaki/spam kayıtlar hariç; düzenleme ek hatıra veya şarkı sayılmaz, eklenen/kaldırılan alan farkı uygulanır. Yönetici paneli yaşam boyu/toplam ve aktif sayıları ayrı gösterebilir. Şarkı ve ses sayaçlarının düşebileceğini normal kabul et.
 - [ ] `/api/stats` sadece kampanya aggregate değerleri ve `updated_at`; isim, e-posta, kutu/hatıra id, şarkı başlığı, ses URL yok. 30–60 sn cache/polling, görünmeyen sekmede durdur, backoff ve periyodik DB reconciliation. Websocket gerekmiyor. Açılış öncesi özel veri sızdırma yok.
 - [ ] Yükleme skeleton, hata halinde son doğrulanmış değeri zaman damgasıyla göster; veri yoksa `İstatistikler şu anda alınamıyor`. Sahte sayaç artışı veya tahmini kullanıcı sayısı yok.
 

@@ -4,15 +4,18 @@ import { campaignId, type Ctx } from "./context";
 export type CampaignStats = { boxCount: number; songCount: number; audioDurationMs: number; updatedAt: string };
 
 /**
- * Gerçek toplulaştırılmış sayaçlar: aktif kutular, aktif hatıralardaki şarkılar,
- * sunucuda ölçülmüş (doğrulanmış) toplam ses süresi. Kişisel veri dönmez.
- * Her sorguda kaynak tablolardan hesaplanır, bu yüzden ayrı bir sayaç tablosu gibi kayıp/çift sayım riski yoktur.
+ * Gerçek toplulaştırılmış sayaçlar. Kişisel veri dönmez.
+ * - Kutu: bugüne kadar oluşturulan toplam; sahibi kutusunu silince DÜŞMEZ. Kutuyla aynı transaction'da
+ *   artan `box_created` olayından gelir. Duran kutu sayısının altına inmez (olay tablosu eksikse).
+ * - Şarkı ve ses süresi: yalnız duran aktif hatıralar, kaynak tablolardan; silinen düşer.
  */
 export async function getCampaignStats(ctx: Ctx): Promise<CampaignStats> {
   const cid = await campaignId(ctx);
   const [r] = await ctx.db.query<{ boxes: number; songs: number; audio_ms: number }>(
     `select
-       (select count(*)::int from boxes where campaign_id = $1 and status = 'active') as boxes,
+       greatest(
+         (select coalesce(sum(count), 0)::int from event_counts where event = 'box_created'),
+         (select count(*)::int from boxes where campaign_id = $1)) as boxes,
        (select count(*)::int from memories m join boxes b on b.id = m.box_id
          where b.campaign_id = $1 and b.status = 'active' and m.status = 'active' and m.song_url is not null) as songs,
        (select coalesce(sum(a.duration_ms), 0)::int from memories m

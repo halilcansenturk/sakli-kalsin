@@ -326,7 +326,7 @@ describe("istatistikler", () => {
   it("T40: gerçek sayım; kişisel veri yok", async () => {
     const s = await getCampaignStats(before());
     expect(Object.keys(s).sort()).toEqual(["audioDurationMs", "boxCount", "songCount", "updatedAt"]);
-    const [{ n }] = await db.query<{ n: number }>("select count(*)::int as n from boxes");
+    const [{ n }] = await db.query<{ n: number }>("select sum(count)::int as n from event_counts where event = 'box_created'");
     expect(s.boxCount).toBe(n);
     expect(s.songCount).toBeGreaterThanOrEqual(2);
   });

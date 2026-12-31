@@ -6,7 +6,7 @@ import { strFromU8, unzipSync } from "fflate";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/lib/server/db";
 import { AppError } from "@/lib/server/errors";
-import { createBox, deleteMemoryAsOwner } from "@/lib/server/boxes";
+import { createBox, deleteBox, deleteMemoryAsOwner } from "@/lib/server/boxes";
 import { submitMemory } from "@/lib/server/memories";
 import { reportMemoryAsOwner } from "@/lib/server/reports";
 import { authorizeMedia } from "@/lib/server/media-access";
@@ -311,7 +311,7 @@ describe("ZIP indirme", () => {
 });
 
 describe("istatistikler", () => {
-  it("kaynak tablolarla tutarlı: silinen hatıra/kutu düşer", async () => {
+  it("silinen hatıra düşer; oluşturulan kutu sayısı kutu silinince düşmez", async () => {
     const s0 = await getCampaignStats(before());
     const b = await createBox(before(), { displayName: "Sayaç", email: "" }, null);
     const m = await submitMemory(before(), b.slug, undefined, { songUrl: "https://youtu.be/dQw4w9WgXcQ" }, null);
@@ -320,8 +320,8 @@ describe("istatistikler", () => {
     expect(s1.songCount - s0.songCount).toBe(1);
     await deleteMemoryAsOwner(after(), b.slug, b.ownerSessionToken, m.memoryId);
     expect((await getCampaignStats(after())).songCount).toBe(s0.songCount);
-    const direct = await db.query<{ n: number }>("select count(*)::int as n from boxes where status = 'active'");
-    expect((await getCampaignStats(after())).boxCount).toBe(direct[0].n);
+    await deleteBox(after(), b.slug, b.ownerSessionToken, b.slug);
+    expect((await getCampaignStats(after())).boxCount).toBe(s1.boxCount);
   });
 
   it("kısa önbellek: süre içinde aynı sonucu verir, sonra yeniler", async () => {
