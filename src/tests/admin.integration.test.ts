@@ -14,7 +14,7 @@ import {
   adminFromSession, createInvite, finishSetup, loginPassword, loginTotp, requireAdmin, startSetup, type Admin,
 } from "@/lib/server/admin/auth";
 import {
-  adminDeleteBox, adminDeleteBoxes, adminReissueEditLink, adminRetryFailedEmails, adminReissueOwnerLink, authorizeAdminMedia, decideReport, getDashboard, listAdmins, listAudit, listReports, setAdminRole, setBoxStatus,
+  adminDeleteBox, adminDeleteBoxes, adminReissueEditLink, adminRetryFailedEmails, adminReissueOwnerLink, authorizeAdminMedia, decideReport, findBoxesByEmail, getDashboard, listAdmins, listAudit, listBoxes, listReports, setAdminRole, setBoxStatus,
   setSetting, viewReportedContent,
 } from "@/lib/server/admin/ops";
 import { BEFORE, UNLOCK, ctxAt, freshDb } from "./helpers/db";
@@ -231,6 +231,32 @@ describe("işletme anahtarları ve kutu yönetimi", () => {
     const audit = await listAudit(at(t), superAdmin, null);
     expect(audit.entries.map((e) => e.action)).toEqual(expect.arrayContaining(["box_suspended", "box_deleted", "setting_on", "setting_off", "content_view"]));
     expect(JSON.stringify(audit)).not.toMatch(/seni öldüreceğim|0532|ownerToken/);
+  });
+
+  it("e-postayla arama: yalnız tam adres ve süper yönetici; doğrulama durumu görünür, adres sızmaz", async () => {
+    const mail = "kayip.sahip@example.com";
+    const a = await createBox(at(T0), { displayName: "Postalı Bir", email: mail }, null);
+    const b = await createBox(at(T0 + 1000), { displayName: "Postalı İki", email: mail }, null);
+    await createBox(at(T0), { displayName: "Postalı Başka", email: "baska@example.com" }, null);
+    await createBox(at(T0), { displayName: "Postasız", email: "" }, null);
+    await db.query("update box_emails set verified_at = now() where box_id = (select id from boxes where public_slug = $1)", [a.slug]);
+
+    const r = await findBoxesByEmail(at(T0), superAdmin, "  Kayip.Sahip@Example.com ");
+    expect(r.boxes.map((x) => [x.slug, x.hasEmail, x.emailVerified])).toEqual([[b.slug, true, false], [a.slug, true, true]]);
+    expect(r.nextCursor).toBeNull();
+    expect((await findBoxesByEmail(at(T0), superAdmin, "sahip@example.com")).boxes).toEqual([]);
+    expect((await findBoxesByEmail(at(T0), superAdmin, "kayip_sahip@example.com")).boxes).toEqual([]);
+    expect(await code(findBoxesByEmail(at(T0), superAdmin, "kayip.sahip"))).toBe("invalid_input:invalid");
+    expect(await code(findBoxesByEmail(at(T0), { ...superAdmin, role: "moderator" }, mail))).toBe("forbidden");
+
+    // Ada göre liste aynen çalışır; e-posta adresiyle sonuç vermez.
+    expect((await listBoxes(at(T0), superAdmin, { q: "Postalı" })).boxes).toHaveLength(3);
+    expect((await listBoxes(at(T0), superAdmin, { q: "Postasız" })).boxes[0]).toMatchObject({ hasEmail: false, emailVerified: false });
+    expect((await listBoxes(at(T0), superAdmin, { q: mail })).boxes).toEqual([]);
+
+    const audit = await listAudit(at(T0), superAdmin, null);
+    expect(audit.entries.map((e) => e.action)).toContain("box_email_search");
+    expect(JSON.stringify([r, audit])).not.toContain(mail);
   });
 
   it("yeni gizli bağlantı: eski geçersiz olur, yeni çalışır; yeniden TOTP ve gerekçe zorunlu", async () => {

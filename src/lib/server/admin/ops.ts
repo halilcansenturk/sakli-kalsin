@@ -4,6 +4,8 @@ import { recentErrors } from "../monitoring";
 import { campaignId, accepting, unlocked, type Ctx } from "../context";
 import { AppError } from "../errors";
 import { purgeBox } from "../boxes";
+import type { Queryable } from "../db";
+import { normalizeEmail } from "../email";
 import { tombstoneMemory } from "../memories";
 import { flushDeletions } from "../uploads";
 import { getSettings, SETTING_KEYS, type SettingKey, type Settings } from "../settings";
@@ -324,35 +326,62 @@ export type AdminBox = {
   memories: number;
   openReports: number;
   hasEmail: boolean;
+  emailVerified: boolean;
 };
 
-export async function listBoxes(ctx: Ctx, admin: Admin, opts: { q?: unknown; status?: unknown; cursor?: unknown }) {
-  need(admin, "moderator");
-  const off = offsetOf(opts.cursor);
-  const term = typeof opts.q === "string" ? opts.q.trim().slice(0, 60) : "";
-  const status = opts.status === "suspended" || opts.status === "active" ? opts.status : null;
-  const rows = await ctx.db.query<{
+/** Kutu listesinin ortak sorgusu; `where` yalnız bu dosyadaki sabit metinlerden gelir, değerler parametredir. */
+async function queryBoxes(q: Queryable, where: string, params: unknown[], off: number) {
+  const rows = await q.query<{
     public_slug: string; display_name: string; status: AdminBox["status"]; visibility: AdminBox["visibility"]; accepting_memories: boolean;
-    created_at: Date; memories: number; open_reports: number; has_email: boolean;
+    created_at: Date; memories: number; open_reports: number; has_email: boolean; email_verified: boolean;
   }>(
     `select b.public_slug, b.display_name, b.status, b.visibility, b.accepting_memories, b.created_at,
             (select count(*)::int from memories m where m.box_id = b.id and m.status = 'active') as memories,
             (select count(*)::int from reports r where r.box_id = b.id and r.status in ('open', 'reviewing')) as open_reports,
-            exists (select 1 from box_emails e where e.box_id = b.id) as has_email
-       from boxes b
-      where ($1 = '' or b.public_slug = $1 or b.display_name ilike '%' || replace(replace($1, '%', '\\%'), '_', '\\_') || '%')
-        and ($2::text is null or b.status = $2)
+            e.box_id is not null as has_email, e.verified_at is not null as email_verified
+       from boxes b left join box_emails e on e.box_id = b.id
+      where ${where}
       order by b.created_at desc
-      offset $3 limit ${PAGE + 1}`,
-    [term, status, off],
+      offset $${params.length + 1} limit ${PAGE + 1}`,
+    [...params, off],
   );
   return {
     boxes: rows.slice(0, PAGE).map<AdminBox>((x) => ({
       slug: x.public_slug, displayName: x.display_name, status: x.status, visibility: x.visibility, accepting: x.accepting_memories,
-      createdAt: new Date(x.created_at).toISOString(), memories: x.memories, openReports: x.open_reports, hasEmail: x.has_email,
+      createdAt: new Date(x.created_at).toISOString(), memories: x.memories, openReports: x.open_reports,
+      hasEmail: x.has_email, emailVerified: x.email_verified,
     })),
     nextCursor: rows.length > PAGE ? String(off + PAGE) : null,
   };
+}
+
+export async function listBoxes(ctx: Ctx, admin: Admin, opts: { q?: unknown; status?: unknown; cursor?: unknown }) {
+  need(admin, "moderator");
+  const term = typeof opts.q === "string" ? opts.q.trim().slice(0, 60) : "";
+  const status = opts.status === "suspended" || opts.status === "active" ? opts.status : null;
+  return queryBoxes(
+    ctx.db,
+    `($1 = '' or b.public_slug = $1 or b.display_name ilike '%' || replace(replace($1, '%', '\\%'), '_', '\\_') || '%')
+        and ($2::text is null or b.status = $2)`,
+    [term, status],
+    offsetOf(opts.cursor),
+  );
+}
+
+/**
+ * Tam e-posta adresiyle kutu arama (erişimini kaybeden sahibe destek): yalnız super_admin, parça eşleşmesi yok.
+ * Her arama denetime yazılır; adresin kendisi ne denetime ne yanıta girer. Doğrulanmamış adres sahipliği kanıtlamaz,
+ * bu yüzden sonuçta `emailVerified` döner.
+ */
+export async function findBoxesByEmail(ctx: Ctx, admin: Admin, email: unknown, cursor?: unknown) {
+  need(admin, "super_admin");
+  const address = normalizeEmail(email);
+  if (!address) throw new AppError("invalid_input", { email: "invalid" });
+  return ctx.db.tx(async (q) => {
+    const r = await queryBoxes(q, "e.email = $1", [address], offsetOf(cursor));
+    await audit(q, ctx, admin.id, "box_email_search", null, null, { count: r.boxes.length });
+    return r;
+  });
 }
 
 async function boxIdBySlug(ctx: Ctx, slug: unknown) {

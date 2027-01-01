@@ -6,8 +6,10 @@ import { aBtnDanger, aBtnQuiet, aCard, aInput, adminError } from "./ui";
 
 type Box = {
   slug: string; displayName: string; status: "active" | "suspended"; visibility: string; accepting: boolean;
-  createdAt: string; memories: number; openReports: number; hasEmail: boolean;
+  createdAt: string; memories: number; openReports: number; hasEmail: boolean; emailVerified: boolean;
 };
+/** Tam adres yazıldıysa e-postayla aranır; kişisel veri URL'ye girmesin diye POST ile. */
+const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 const dt = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Istanbul" });
 
 export function BoxesAdmin({ canDelete }: { canDelete: boolean }) {
@@ -15,6 +17,7 @@ export function BoxesAdmin({ canDelete }: { canDelete: boolean }) {
   const [rows, setRows] = useState<Box[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [byEmail, setByEmail] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const toggle = (slug: string) => setSelected((s) => {
     const n = new Set(s);
@@ -23,9 +26,14 @@ export function BoxesAdmin({ canDelete }: { canDelete: boolean }) {
   });
 
   const load = useCallback(async (term: string, cur: string | null, append: boolean) => {
-    const r = await api<{ boxes: Box[]; nextCursor: string | null }>("GET", `/api/admin/boxes?q=${encodeURIComponent(term)}${cur ? `&cursor=${cur}` : ""}`);
-    if (!r.ok) return setErr(adminError(r.code));
+    type Page = { boxes: Box[]; nextCursor: string | null };
+    const email = isEmail(term);
+    const r = email
+      ? await api<Page>("POST", "/api/admin/boxes", { action: "findByEmail", email: term, cursor: cur })
+      : await api<Page>("GET", `/api/admin/boxes?q=${encodeURIComponent(term)}${cur ? `&cursor=${cur}` : ""}`);
+    if (!r.ok) return setErr(adminError(r.code, r.fields));
     setErr(null);
+    setByEmail(email);
     setRows((x) => (append ? [...x, ...r.data.boxes] : r.data.boxes));
     if (!append) setSelected(new Set());
     setCursor(r.data.nextCursor);
@@ -35,15 +43,19 @@ export function BoxesAdmin({ canDelete }: { canDelete: boolean }) {
     void load("", null, false);
   }, [load]);
 
+  const searchLabel = canDelete ? "Kısa ad, görünen isim veya tam e-posta" : "Kısa ad veya görünen isim";
   return (
     <div className="flex flex-col gap-4">
       <h1 className="font-display text-3xl text-cream">Kutular</h1>
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); void load(q, null, false); }} className="flex gap-2">
-        <label htmlFor="box-q" className="sr-only">Kısa ad veya görünen isim</label>
-        <input id="box-q" className={aInput} placeholder="Kısa ad veya görünen isim" value={q} onChange={(e) => setQ(e.target.value)} />
+        <label htmlFor="box-q" className="sr-only">{searchLabel}</label>
+        <input id="box-q" className={aInput} placeholder={searchLabel} value={q} onChange={(e) => setQ(e.target.value)} />
         <button className={aBtnQuiet}>Ara</button>
       </form>
       {err ? <p role="alert" className="text-sm text-error">{err}</p> : null}
+      {byEmail && rows.length > 0 ? (
+        <p className="text-sm text-cream">Bu adrese bağlı kutular. Doğrulanmamış adres, kutunun o kişiye ait olduğunu kanıtlamaz.</p>
+      ) : null}
       <p className="text-xs text-muted">Hatıra içerikleri burada gösterilmez; yalnız sayılar. İçerik incelemesi şikâyet ekranından, gerekçeyle yapılır.</p>
       {canDelete && selected.size > 0 ? (
         <BulkDelete
@@ -69,7 +81,7 @@ export function BoxesAdmin({ canDelete }: { canDelete: boolean }) {
           </li>
         ))}
       </ul>
-      {rows.length === 0 ? <p className="text-muted">Sonuç yok.</p> : null}
+      {rows.length === 0 ? <p className="text-muted">{byEmail ? "Bu adrese bağlı kutu yok. Kişi kutusuna e-posta eklememiş olabilir; kutu adıyla ara." : "Sonuç yok."}</p> : null}
       {cursor ? <button type="button" className={aBtnQuiet} onClick={() => load(q, cursor, true)}>Daha fazla</button> : null}
     </div>
   );
@@ -168,7 +180,7 @@ function BoxItem({ box, canDelete, onChanged }: { box: Box; canDelete: boolean; 
         <span className="text-muted">{box.visibility === "public" ? "herkese açık" : "gizli"}</span>
         <span className="text-muted">{box.accepting ? "kabul açık" : "kabul kapalı"}</span>
         <span className="text-muted">{box.memories} hatıra</span>
-        <span className="text-muted">{box.hasEmail ? "e-posta var" : "e-posta yok"}</span>
+        <span className="text-muted">{!box.hasEmail ? "e-posta yok" : box.emailVerified ? "e-posta doğrulanmış" : "e-posta doğrulanmamış"}</span>
         {box.openReports ? <span className="font-semibold text-error">{box.openReports} açık şikâyet</span> : null}
         <span className="text-muted">{dt.format(new Date(box.createdAt))}</span>
       </header>

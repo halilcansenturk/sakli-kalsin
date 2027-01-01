@@ -442,6 +442,9 @@ Ziyaretçi hesabı yok; yönetici hesabı ayrı, **yalnız davetle** açılır, 
 - **Toplu kutu silme** (`super_admin`): Kutular listesinde kutular işaretlenir, tek gerekçe ve tek
   authenticator koduyla en fazla 50 kutu birlikte kalıcı silinir (ör. aynı kişinin mükerrer kutuları).
   Hepsi tek işlemde silinir; biri bulunamazsa hiçbiri silinmez. Her kutu denetime ayrı `box_deleted` yazılır.
+- **E-postayla kutu arama** (`super_admin`): Kutular aramasına tam adres yazılınca o adrese bağlı kutular listelenir
+  (parça eşleşmesi yok). Adres URL'ye, yanıta ya da denetime yazılmaz; arama denetimde `box_email_search` olarak
+  görünür. Kutuda e-postanın doğrulanmış olup olmadığı yazar; doğrulanmamış adres sahipliği kanıtlamaz.
 - **Sahibe yeni gizli bağlantı** (`super_admin`): Gizli bağlantısını kaybeden ve e-postası olmayan sahip için
   gerekçe + authenticator koduyla yeni bağlantı üretilir. Eski gizli bağlantı anında geçersiz olur; sahibin
   açık oturumları bozulmaz. Token yalnız o yanıtta gösterilir, saklanmaz; denetime `owner_link_reissued`
